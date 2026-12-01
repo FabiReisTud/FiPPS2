@@ -103,10 +103,11 @@ call integration_points_2d(2,"Gauss",xi_ip,w_xi,2,"Gauss",eta_ip,w_eta)
 do ii=1,N
     ! Get the weight of the integration point
     weight = w_xi(ii)*w_eta(ii)
+    ! Get the shape function and its derivatives at IP
+    call quad8_ansatzfunction_xieta(xi_ip(ii), eta_ip(ii), Ni, dNidxi, dNideta)
     ! Get the temperature at the integration point by looking over all nodes of element
     if (allocated(fesim%thermal%temperature)) then
         T_ip = 0.d0
-        call quad8_ansatzfunction_xieta(xi_ip(ii), eta_ip(ii), Ni, dNidxi, dNideta)
         do jj=1,8
             if (node_ids(jj) >= 1 .and. node_ids(jj) <= size(fesim%thermal%temperature)) then
                 T_ip = T_ip + Ni(jj) * fesim%thermal%temperature(node_ids(jj)) ! Knotenanteil der IP-Temperatur hinzufügen
@@ -138,6 +139,7 @@ do ii=1,N
     if (detg <= 0.d0) then
        write(*,*) 'for tshell8 number:                   ', tshell8Num
        write(*,*) 'element number:                       ', elemNum
+       write(*,*) 'Integration point                     ', ii
        write(*,*) 'non-positive metric determinant:      ', detg
        err_code = 2
        goto 9999
