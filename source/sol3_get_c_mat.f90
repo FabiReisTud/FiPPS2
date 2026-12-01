@@ -54,7 +54,7 @@ implicit none
 !
 ! Interfaces
 interface
-  subroutine sol3_tsolid20_cond(fesim, node_coords, node_ids, lsolid20Num, elemNum, k, tsolid20_C)
+  subroutine sol3_tsolid20_cond(fesim, node_coords, node_ids, lsolid20Num, elemNum, k, C_elem)
     use integration_schemes
     use fesimulation_typen
     implicit none
@@ -63,7 +63,7 @@ interface
     integer, intent(in)                  :: node_ids(20)
     integer, intent(in)                  :: lsolid20Num, elemNum
     type(thermal_curve_type), intent(in) :: k
-    double precision, intent(out)        :: tsolid20_C(20,20)
+    double precision, intent(out)        :: C_elem(20,20)
   end subroutine sol3_tsolid20_cond
 end interface
 ! =================================================================================================
@@ -83,18 +83,18 @@ Mat,intent(out)                 :: C !< C
 !
 ! Internal
 !
-integer, dimension(20)              :: node_ids
-double precision, dimension(20,3)   :: node_coords
-double precision, dimension(20,20)  :: tsolid20_C
+integer, allocatable                :: node_ids (:)
+double precision, allocatable       :: node_coords (:,:)
+double precision, allocatable       :: c_elem (:,:)
 
-integer                             :: ii,jj, kk,ll,e,lsolid20Num,elemNum
+integer                             :: ii,jj, kk,ll,e,lsolid20Num,quad8Num,elemNum
 PetscInt                            :: nnodes_per_elem,nnodes_global,mpc_size
 PetscInt                            :: d_nz,o_nz
 PetscInt, allocatable               :: d_nnz(:), o_nnz(:)
 integer                             :: err_code=0
 integer                             :: pid, tmidid
 type(thermal_curve_type)            :: k
-real                                :: t0,t1
+double precision                    :: t
 
 !MPC
 PetscReal                           :: mpc_pen=0.d0
@@ -123,7 +123,7 @@ s_id_seen = .FALSE.
 !
 ! Calculation
 !
-! call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
+call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
 
 ! Add mpcs-independents to estimate of mpc-dependents
 do ii=1,size(fesim%randbedingungen%mpcs)
@@ -152,6 +152,7 @@ call MatSetOption(C, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_TRUE, ierr); CHKERRQ(
 
 ! Iter through all the elements
 ! Solid20s
+allocate(node_ids(20),node_coords(20,3),c_elem(20,20))
 do jj = 1,size(fesim%elemente%lsolid20s,1)
     if (mpi_lsolid20_proc_dist(jj) .NE. rank) cycle
     lsolid20Num = fesim%elemente%lsolid20s(jj)%eid
@@ -174,15 +175,46 @@ do jj = 1,size(fesim%elemente%lsolid20s,1)
     end do
 
     ! Get local tsolid20_C-Matrix
-    call sol3_tsolid20_cond(fesim,node_coords,node_ids,lsolid20Num,elemNum,k,tsolid20_C)
+    call sol3_tsolid20_cond(fesim,node_coords,node_ids,lsolid20Num,elemNum,k,c_elem)
 
     ! Get penalty
-    mpc_pen = max(mpc_pen,maxval(abs(tsolid20_C)))
-    call MatSetValues(C,20,node_ids-1,20,node_ids-1,tsolid20_C,ADD_VALUES,ierr); CHKERRQ(ierr)
+    mpc_pen = max(mpc_pen,maxval(abs(c_elem)))
+    call MatSetValues(C,20,node_ids-1,20,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
 end do
+deallocate(node_ids,node_coords,c_elem)
 
 ! QUAD8s
+allocate(node_ids(8),node_coords(8,3),c_elem(8,8))
+do jj = 1,size(fesim%elemente%quad8s,1)
+    if (mpi_quad8_proc_dist(jj) .NE. rank) cycle
+    quad8Num = fesim%elemente%quad8s(jj)%eid
+    pid = fesim%elemente%quad8s(jj)%pid ! PropertyID des Elements
+    tmidid = fesim%thermal%propthermals(pid)%tmidid ! ID des Thermischen Materials initialisieren
+    k = fesim%thermal%materials_td(tmidid)%k! Wärmeleitkoeffizientenkurve holen
+    t = fesim%eigenschaften%pshells(pid)%mt
 
+    if (tmidid .EQ. 0) then
+       write(*,*) 'for quad8 number:                  ', quad8Num
+       write(*,*) 'element number:                       ', elemNum
+       write(*,*) 'the thermal material could not be found'
+       err_code = 2
+       goto 9999
+    end if
+
+    ! Get node_ids and node_coords
+    do ii=1,8
+        node_ids(ii) = fesim%elemente%quad8s(jj)%nids(ii)
+        node_coords(ii,:) = fesim%knoten%nodes(node_ids(ii))%coords
+    end do
+
+    ! Get local tsolid20_C-Matrix
+    call sol3_tshell8_cond(fesim,node_coords,node_ids,quad8Num,elemNum,k,t,c_elem)
+
+    ! Get penalty
+    mpc_pen = max(mpc_pen,maxval(abs(c_elem)))
+    call MatSetValues(C,8,node_ids-1,8,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
+end do
+deallocate(node_ids,node_coords,c_elem)
 
 ! BEAM2s
 

@@ -388,7 +388,7 @@ contains
     call bcast_ergebnisse(fesim%ergebnisse)
     !residuals
     !thermal
-    call bcast_thermal(fesim%thermal,fesim%is_thermal,fesim%is_thermal_mat_td,fesim%is_thermal_convection,fesim%is_thermal_flux)
+    call bcast_thermal(fesim%thermal,fesim%is_thermal,fesim%is_thermal_mat_td,fesim%is_thermal_convection,fesim%is_thermal_flux,fesim%is_thermal_prop)
 
 #endif
 

@@ -66,7 +66,7 @@ PetscScalar, pointer                :: vec_array(:)
 double precision,allocatable        :: T_new(:)
 character(100)                      :: fname
 double precision                    :: eps
-logical                             :: writee = .FALSE.
+logical                             :: writee = .false.
 !
 ! =================================================================================================
 !
@@ -124,7 +124,7 @@ elseif (fesim%thermal%iterative .EQ. .FALSE.) then
 end if
 
 !!!!! Determine the new vectors, apply relaxation
-if (fesim%thermal%successful .EQ. .FALSE.) then ! If not converged, apply relaxation
+if (fesim%thermal%successful .EQ. .FALSE. .AND. fesim%thermal%iteration<10) then ! If not converged, apply relaxation
     fesim%thermal%temperature = fesim%thermal%relaxation * fesim%thermal%temperature_old + (1 - fesim%thermal%relaxation) * T_new
 else ! If converged, dont apply relaxation
     fesim%thermal%temperature = T_new

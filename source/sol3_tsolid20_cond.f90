@@ -22,12 +22,11 @@
 !
 !> @brief
 !> control subroutine for computing element conduction matrix for quadratic
-!> 20-node solid element and assemble it to the total
-!> stiffness matrix
+!> 20-node solid element
 !
 !> @details
-!> subroutine calculates the element conduction matrix for quadratic 20-node
-!> solid element and assembles it to the total stiffness matrix
+!> control subroutine for computing element conduction matrix for quadratic
+!> 20-node solid element
 !
 !> @author Fabian Reisener, TU Dresden, WM 2026
 !
