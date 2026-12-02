@@ -47,11 +47,26 @@ implicit none
 ! Interfaces
 interface
     subroutine quad8_ansatzfunction_xieta(xi, eta, Ni, dNidxi, dNideta, d2Nidxi2, d2Nidxideta, d2Nidetadxi, d2Nideta2)
+      ! Input
       double precision, intent(in)                              :: xi, eta
+      ! Output
       double precision, dimension(8), optional, intent(out)     :: Ni
       double precision, dimension(8), optional, intent(out)     :: dNidxi, dNideta
       double precision, dimension(8), optional, intent(out)     :: d2Nidxi2, d2Nidxideta, d2Nidetadxi, d2Nideta2
     end subroutine quad8_ansatzfunction_xieta
+
+    subroutine quad8_ansatzfunction_x_y_z(xi,eta,node_coordinates,dNidx,dNidy,dNidz,detJac,jac)
+      ! Input
+      double precision                      :: xi !< Natural coordinate xi
+      double precision                      :: eta !< Natural coordinate eta
+      double precision, dimension(8,3)       :: node_coordinates !< Global coordinates of the nodes
+      ! Output
+      double precision, intent(out), dimension(8) :: dNidx !< Derivations with respect to x
+      double precision, intent(out), dimension(8) :: dNidy !< Derivations with respect to y
+      double precision, intent(out), dimension(8) :: dNidz !< Derivations with respect to z
+      double precision, intent(out)                     :: detJac !< Determinant of the jacobian matrix
+      double precision, intent(out), dimension(3,3) :: jac !< Jacobi matrix
+    end subroutine quad8_ansatzfunction_x_y_z
 end interface
 ! =================================================================================================
 !
@@ -67,18 +82,15 @@ type(thermal_curve_type), intent(in)              :: k                  !< therm
 double precision, intent(in)                      :: thickness          !< shell thickness
 !
 ! Output
-double precision, intent(out), dimension(8,8)   :: tshell8_C !< 20x20-Element conduction matrix
+double precision, intent(out), dimension(8,8)   :: tshell8_C !< 8x8-Element conduction matrix
 !
 ! Internal
 integer                                           :: err_code=0, ii, jj, kk, N
 double precision, allocatable, dimension(:)       :: xi_ip, eta_ip
 double precision, allocatable, dimension(:)       :: w_xi, w_eta
-double precision, dimension(8)                    :: Ni, dNidxi, dNideta
-double precision                                  :: weight
-double precision                                  :: dxdxi, dxdeta, dydxi, dydeta, dzdxi, dzdeta
-double precision                                  :: E, F, G, detg, dA
-double precision                                  :: ginv11, ginv12, ginv22
-double precision                                  :: c, T_ip
+double precision, dimension(8)                    :: Ni, dNidx, dNidy, dNidz
+double precision, dimension(3,3)                  :: jac
+double precision                                  :: weight,detJac, c, T_ip
 !
 ! =================================================================================================
 !
@@ -104,7 +116,7 @@ do ii=1,N
     ! Get the weight of the integration point
     weight = w_xi(ii)*w_eta(ii)
     ! Get the shape function and its derivatives at IP
-    call quad8_ansatzfunction_xieta(xi_ip(ii), eta_ip(ii), Ni, dNidxi, dNideta)
+    call quad8_ansatzfunction_xieta(xi_ip(ii), eta_ip(ii), Ni)
     ! Get the temperature at the integration point by looking over all nodes of element
     if (allocated(fesim%thermal%temperature)) then
         T_ip = 0.d0
@@ -120,46 +132,12 @@ do ii=1,N
     ! Wärmeleitungskoeffizient über Temperatur am IP holen
     c = thermal_curve_eval(k,T_ip)
 
-     ! Tangent vectors of the midsurface
-    dxdxi  = SUM(dNidxi(1:8)  * node_coords(1:8,1))
-    dxdeta = SUM(dNideta(1:8) * node_coords(1:8,1))
-    dydxi  = SUM(dNidxi(1:8)  * node_coords(1:8,2))
-    dydeta = SUM(dNideta(1:8) * node_coords(1:8,2))
-    dzdxi  = SUM(dNidxi(1:8)  * node_coords(1:8,3))
-    dzdeta = SUM(dNideta(1:8) * node_coords(1:8,3))
+    call quad8_ansatzfunction_x_y_z(xi_ip(ii),eta_ip(ii),node_coords,dNidx,dNidy,dNidz,detJac,jac)
 
-    ! Covariant metric tensor g_ab = a_a . a_b
-    E = dxdxi**2     + dydxi**2     + dzdxi**2
-    F = dxdxi*dxdeta + dydxi*dydeta + dzdxi*dzdeta
-    G = dxdeta**2    + dydeta**2    + dzdeta**2
-
-    detg = E*G - F**2
-
-    ! check if Element is malformed (degenerated / zero-area mapping)
-    if (detg <= 0.d0) then
-       write(*,*) 'for tshell8 number:                   ', tshell8Num
-       write(*,*) 'element number:                       ', elemNum
-       write(*,*) 'Integration point                     ', ii
-       write(*,*) 'non-positive metric determinant:      ', detg
-       err_code = 2
-       goto 9999
-    end if
-
-    dA = sqrt(detg) ! area scaling of the mapping
-
-    ! Inverse metric (contravariant)
-    ginv11 =  G/detg
-    ginv12 = -F/detg
-    ginv22 =  E/detg
-
-    ! Loop over all nodes, only upper triangle, rest is mirrored later
     do kk = 1,8
         do jj = 1,kk
-            tshell8_C(jj,kk) = tshell8_C(jj,kk) + c*thickness*weight*dA * &
-                ( dNidxi(jj) *ginv11*dNidxi(kk)                           &
-                + dNidxi(jj) *ginv12*dNideta(kk)                          &
-                + dNideta(jj)*ginv12*dNidxi(kk)                           &
-                + dNideta(jj)*ginv22*dNideta(kk) )
+            tshell8_C(jj,kk) = tshell8_C(jj,kk) + c*thickness*weight*detJac * &
+                ( dNidx(jj) *dNidx(kk) + dNidy(jj) * dNidy(kk) + dNidz(jj) * dNidz(kk))
         end do
     end do
 end do

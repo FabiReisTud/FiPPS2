@@ -44,7 +44,7 @@ quad8_area.o \
 mat20.o \
 impc_contact_quad8_pointprojection.o \
 impc_contact_lsolid20_naturalcoordinates.o \
-quad8_ansatzfunction_xieta.o \
+quad8_ansatzfunction_x_y_z.o \
 quad8_ansatzfunction_xieta.o \
 quad8_mpc_factors.o \
 spc1_mod_dof.o \
