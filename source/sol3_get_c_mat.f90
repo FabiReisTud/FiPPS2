@@ -65,6 +65,33 @@ interface
     type(thermal_curve_type), intent(in) :: k
     double precision, intent(out)        :: C_elem(20,20)
   end subroutine sol3_tsolid20_cond
+
+  subroutine sol3_tshell8_cond(fesim,node_coords,node_ids,tshell8Num,elemNum,k,thickness,tshell8_C)
+    use integration_schemes
+    use fesimulation_typen
+    implicit none
+    type(fe_simulation), intent(in)      :: fesim
+    double precision, intent(in)         :: node_coords(8,3), thickness
+    integer, intent(in)                  :: node_ids(8)
+    integer, intent(in)                  :: tshell8Num, elemNum
+    type(thermal_curve_type), intent(in) :: k
+    double precision, intent(out), dimension(8,8)   :: tshell8_C
+  end subroutine sol3_tshell8_cond
+
+  subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem)
+    ! Use
+    use integration_schemes
+    use fesimulation_typen
+    ! Input
+    type(fe_simulation), intent(in)      :: fesim
+    double precision, intent(in)         :: node_coords(2,3)  !< nodal coordinates of element nodes
+    integer, intent(in)                  :: node_ids(2)       !< node-ids
+    integer, intent(in)                  :: beam2Num           !< index of the beam2 element in fesim%elemente%beam2s
+    integer, intent(in)                  :: elemNum           !< element number (eid)
+    type(thermal_curve_type), intent(in) :: k                  !< thermal curve of element
+    ! Output
+    double precision, intent(out), dimension(2,2) :: c_elem !< 2x2-Element conduction matrix
+  end subroutine
 end interface
 ! =================================================================================================
 !
@@ -87,7 +114,7 @@ integer, allocatable                :: node_ids (:)
 double precision, allocatable       :: node_coords (:,:)
 double precision, allocatable       :: c_elem (:,:)
 
-integer                             :: ii,jj, kk,ll,e,lsolid20Num,quad8Num,elemNum
+integer                             :: ii,jj, kk,ll,e,lsolid20Num,quad8Num,beam2Num,elemNum
 PetscInt                            :: nnodes_per_elem,nnodes_global,mpc_size
 PetscInt                            :: d_nz,o_nz
 PetscInt, allocatable               :: d_nnz(:), o_nnz(:)
@@ -179,6 +206,8 @@ do jj = 1,size(fesim%elemente%lsolid20s,1)
 
     ! Get penalty
     mpc_pen = max(mpc_pen,maxval(abs(c_elem)))
+
+    ! Set values in petsc matrix
     call MatSetValues(C,20,node_ids-1,20,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
 end do
 deallocate(node_ids,node_coords,c_elem)
@@ -207,20 +236,53 @@ do jj = 1,size(fesim%elemente%quad8s,1)
         node_coords(ii,:) = fesim%knoten%nodes(node_ids(ii))%coords
     end do
 
-    ! Get local tsolid20_C-Matrix
+    ! Get local tshell8_C-Matrix
     call sol3_tshell8_cond(fesim,node_coords,node_ids,quad8Num,elemNum,k,t,c_elem)
 
     ! Get penalty
     mpc_pen = max(mpc_pen,maxval(abs(c_elem)))
+
+    ! Set values in petsc matrix
     call MatSetValues(C,8,node_ids-1,8,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
 end do
 deallocate(node_ids,node_coords,c_elem)
 
 ! BEAM2s
+allocate(node_ids(2),node_coords(2,3),c_elem(2,2))
+do jj=1,size(fesim%elemente%beam2s,1)
+    beam2Num = fesim%elemente%beam2s(jj)%eid
+    pid = fesim%elemente%quad8s(jj)%pid ! PropertyID des Elements
+    tmidid = fesim%thermal%propthermals(pid)%tmidid ! ID des Thermischen Materials initialisieren
+    k = fesim%thermal%materials_td(tmidid)%k! Wärmeleitkoeffizientenkurve holen
+
+    if (tmidid .EQ. 0) then
+       write(*,*) 'for quad8 number:                  ', quad8Num
+       write(*,*) 'element number:                       ', elemNum
+       write(*,*) 'the thermal material could not be found'
+       err_code = 2
+       goto 9999
+    end if
+
+    ! Get node_ids and node_coords
+    do ii=1,2
+        node_ids(ii) = fesim%elemente%beam2s(jj)%nids(ii)
+        node_coords(ii,:) = fesim%knoten%nodes(node_ids(ii))%coords
+    end do
+
+    ! Get local tbeam2_C-Matrix
+    call sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem)
+
+    ! Get penalty
+    mpc_pen = max(mpc_pen,maxval(abs(c_elem)))
+
+    ! Set values in petsc matrix
+    call MatSetValues(C,2,node_ids-1,2,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
+end do
+deallocate(node_ids,node_coords,c_elem)
 
 
-write(*,*) 'Adding the Penalty-MPC-Contributions to the C-Matrix'
 !!!!!!!!!!! Add Penalty-MPC-contributions to the C-Vector
+write(*,*) 'Adding the Penalty-MPC-Contributions to the C-Matrix'
 mpc_pen = mpc_pen * 10000 ! increase max element stiffness by xxx
 s_id_seen = .false.
 ! Determine max mpc size

@@ -675,6 +675,9 @@
 			<Option weight="1" />
 		</Unit>
 		<Unit filename="../source/sol3_solve.f90" />
+		<Unit filename="../source/sol3_tshell8_cond.f90">
+			<Option target="all" />
+		</Unit>
 		<Unit filename="../source/sol3_tsolid20_cond.f90">
 			<Option weight="1" />
 		</Unit>
