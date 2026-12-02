@@ -16,6 +16,7 @@ cosinematrix_esys.o \
 quad8s_temploadvec.o \
 lsolid20_temploadvec.o \
 beam2_shape_functions.o \
+beam2_shape_functions_x_y_z.o \
 beam2_couplingmatrix.o \
 \
 lsolid20_transformation_matrix.o \
@@ -43,6 +44,7 @@ quad8_area.o \
 mat20.o \
 impc_contact_quad8_pointprojection.o \
 impc_contact_lsolid20_naturalcoordinates.o \
+quad8_ansatzfunction_xieta.o \
 quad8_ansatzfunction_xieta.o \
 quad8_mpc_factors.o \
 spc1_mod_dof.o \

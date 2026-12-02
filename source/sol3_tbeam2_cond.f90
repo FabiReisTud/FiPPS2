@@ -64,14 +64,15 @@ subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem
 ! Internal
 !
   integer                              :: err_code=0, ii
-  double precision                     :: AA, I11, I22, I12, It, Emat, Gmat
-  double precision                     :: le, c, T_mid
-  double precision                     :: mid_coords(3)
+  double precision                     :: AA, I11, I22, I12, It, Emat, Gmat ! properties of beam2
+  double precision                     :: le, c, T_node(2), T_ip
+  double precision                     :: xi(2), w_xi(2), Ncubic1(2),Ncubic2(2),Nlinear(2),dNcubic1dxi(2),dNcubic2dxi(2),dNlineardxi(2) ! Shapefunction and its derivatives
 !
 ! =================================================================================================
 !
 ! Initialisation
 !
+  T_node = 0.d0
   c_elem = 0.d0
 !
 ! =================================================================================================
@@ -83,35 +84,37 @@ subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem
 
   ! get element length
   le = sqrt(sum((node_coords(1,:)-node_coords(2,:))**2))
-
-  ! get midpoint temperature for thermal conductivity evaluation
-  mid_coords = 0.5d0 * (node_coords(1,:) + node_coords(2,:))
-
-  T_mid = 0.d0
-  if (allocated(fesim%thermal%temperature)) then
-      do ii=1,2
-          if (node_ids(ii) >= 1 .and. node_ids(ii) <= size(fesim%thermal%temperature)) then
-              T_mid = T_mid + 0.5d0 * fesim%thermal%temperature(node_ids(ii))
-          end if
-      end do
-  else
-      T_mid = fesim%thermal%tref
-  end if
-
-  c = thermal_curve_eval(k,T_mid)
-
-  ! axial conduction matrix: (c*AA/le) * [1, -1; -1, 1]
-  if (le > 0.d0) then
-      c_elem(1,1) = c*AA/le
-      c_elem(1,2) = -c*AA/le
-      c_elem(2,1) = -c*AA/le
-      c_elem(2,2) = c*AA/le
-  else
+  if (le <= 0.d0) then
      write(*,*) 'for beam2 number: ', elemNum
      write(*,*) 'element length is zero or negative'
      err_code = 2
      goto 9999
   end if
+
+  ! Get Nodal temperatures
+  if (allocated(fesim%thermal%temperature)) then
+      do ii=1,2
+          if (node_ids(ii) >= 1 .and. node_ids(ii) <= size(fesim%thermal%temperature)) then
+              T_node(ii) = fesim%thermal%temperature(node_ids(ii))
+          end if
+      end do
+  else
+      T_node = fesim%thermal%tref
+  end if
+
+  ! Get Gauss points and weights for 2-point 1d-integration
+  call gauss_integration(2, xi, w_xi)
+
+  ! Iter over Gauss Points
+  do ii=1,2
+    ! Get shape function etc. @ IP
+    call beam2_shape_functions(xi(ii),le,Ncubic1,Ncubic2,Nlinear)
+    ! Get Temperature @ IP
+    T_ip = T_node(1) * Nlinear(1) + T_node(2) * Nlinear(2)
+    ! Get thermal conductivity @ T_ip
+    c = thermal_curve_eval(k,T_ip)
+    !
+  end do
 
 ! =================================================================================================
 !
@@ -126,5 +129,7 @@ subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem
     write(*,*)                      'exit program '
     stop
   end if
+
+return
 
 end subroutine sol3_tbeam2_cond
