@@ -30,7 +30,7 @@
 !> @author AI, TUD, 2026
 !
 ! =================================================================================================
-subroutine quad8_ansatzfunction_x_y_z(xi,eta,node_coordinates,dNidx,dNidy,dNidz,detJac,jac)
+subroutine quad8_ansatzfunction_x_y_z(xi,eta,node_coordinates,dNidx,dNidy,dNidz,dA,jac)
 ! =================================================================================================
 ! use
 !
@@ -62,7 +62,7 @@ end interface
   double precision, intent(out), dimension(8) :: dNidx !< Derivations with respect to x
   double precision, intent(out), dimension(8) :: dNidy !< Derivations with respect to y
   double precision, intent(out), dimension(8) :: dNidz !< Derivations with respect to z
-  double precision, intent(out)                     :: detJac !< Determinant of the jacobian matrix
+  double precision, intent(out)                     :: dA !< Determinant of the jacobian matrix
   double precision, intent(out), dimension(3,3) :: jac !< Jacobi matrix
 !
 ! Internal
@@ -82,7 +82,7 @@ end interface
   dNidy = 0.d0
   dNidz = 0.d0
   jac = 0.d0
-  detjac = 0.d0
+  dA = 0.d0
 !
 ! =================================================================================================
 !
@@ -144,8 +144,8 @@ end interface
           dNidz(k) = j_pinv(3,1)*dNidxi(k) + j_pinv(3,2)*dNideta(k)
       end do
 
-      ! For quad8 (2D element in 3D), we can use the area as a placeholder for detJac
-      detJac = sqrt(det_j2d)
+      ! Area scaling factor
+      dA = sqrt(det_j2d)
   else
     write(*,*) 'Error in quad8_ansatzfunction_x_y_z.f90!'
     write(*,*) 'Non positive jacobi determinant, likely due to malformed element.'

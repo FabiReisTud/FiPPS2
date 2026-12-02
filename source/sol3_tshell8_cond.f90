@@ -55,7 +55,7 @@ interface
       double precision, dimension(8), optional, intent(out)     :: d2Nidxi2, d2Nidxideta, d2Nidetadxi, d2Nideta2
     end subroutine quad8_ansatzfunction_xieta
 
-    subroutine quad8_ansatzfunction_x_y_z(xi,eta,node_coordinates,dNidx,dNidy,dNidz,detJac,jac)
+    subroutine quad8_ansatzfunction_x_y_z(xi,eta,node_coordinates,dNidx,dNidy,dNidz,dA,jac)
       ! Input
       double precision                      :: xi !< Natural coordinate xi
       double precision                      :: eta !< Natural coordinate eta
@@ -64,7 +64,7 @@ interface
       double precision, intent(out), dimension(8) :: dNidx !< Derivations with respect to x
       double precision, intent(out), dimension(8) :: dNidy !< Derivations with respect to y
       double precision, intent(out), dimension(8) :: dNidz !< Derivations with respect to z
-      double precision, intent(out)                     :: detJac !< Determinant of the jacobian matrix
+      double precision, intent(out)                     :: dA !< Determinant of the jacobian matrix
       double precision, intent(out), dimension(3,3) :: jac !< Jacobi matrix
     end subroutine quad8_ansatzfunction_x_y_z
 end interface
@@ -90,7 +90,7 @@ double precision, allocatable, dimension(:)       :: xi_ip, eta_ip
 double precision, allocatable, dimension(:)       :: w_xi, w_eta
 double precision, dimension(8)                    :: Ni, dNidx, dNidy, dNidz
 double precision, dimension(3,3)                  :: jac
-double precision                                  :: weight,detJac, c, T_ip
+double precision                                  :: weight,dA, c, T_ip
 !
 ! =================================================================================================
 !
@@ -132,11 +132,11 @@ do ii=1,N
     ! Wärmeleitungskoeffizient über Temperatur am IP holen
     c = thermal_curve_eval(k,T_ip)
 
-    call quad8_ansatzfunction_x_y_z(xi_ip(ii),eta_ip(ii),node_coords,dNidx,dNidy,dNidz,detJac,jac)
+    call quad8_ansatzfunction_x_y_z(xi_ip(ii),eta_ip(ii),node_coords,dNidx,dNidy,dNidz,dA,jac)
 
     do kk = 1,8
         do jj = 1,kk
-            tshell8_C(jj,kk) = tshell8_C(jj,kk) + c*thickness*weight*detJac * &
+            tshell8_C(jj,kk) = tshell8_C(jj,kk) + c*thickness*weight*dA * &
                 ( dNidx(jj) *dNidx(kk) + dNidy(jj) * dNidy(kk) + dNidz(jj) * dNidz(kk))
         end do
     end do

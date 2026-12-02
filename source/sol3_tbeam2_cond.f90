@@ -63,10 +63,11 @@ subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem
 !
 ! Internal
 !
-  integer                              :: err_code=0, ii
+  integer                              :: err_code=0, ii,jj,kk
   double precision                     :: AA, I11, I22, I12, It, Emat, Gmat ! properties of beam2
   double precision                     :: le, c, T_node(2), T_ip
   double precision                     :: xi(2), w_xi(2), Ncubic1(2),Ncubic2(2),Nlinear(2),dNcubic1dxi(2),dNcubic2dxi(2),dNlineardxi(2) ! Shapefunction and its derivatives
+  double precision                     :: ds, jac(3), dNidx(2),dNidy(2),dNidz(2)
 !
 ! =================================================================================================
 !
@@ -109,11 +110,17 @@ subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem
   do ii=1,2
     ! Get shape function etc. @ IP
     call beam2_shape_functions(xi(ii),le,Ncubic1,Ncubic2,Nlinear)
-    ! Get Temperature @ IP
+    ! Get Temperature @ IP (linear shape function)
     T_ip = T_node(1) * Nlinear(1) + T_node(2) * Nlinear(2)
     ! Get thermal conductivity @ T_ip
     c = thermal_curve_eval(k,T_ip)
-    !
+    ! Get derivative of shape function @ IP
+    call beam2_shape_functions_x_y_z(xi(ii),le,node_coords,dNidx,dNidy,dNidz,ds,jac)
+    do jj = 1,2
+      do kk =1,2
+        c_elem(jj,kk) = c_elem(jj,kk) + c*w_xi(ii)*ds*(dNidx(jj)*dNidx(kk) + dNidy(jj)*dNidy(kk) + dNidz(jj)*dNidz(kk))
+      end do
+    end do
   end do
 
 ! =================================================================================================

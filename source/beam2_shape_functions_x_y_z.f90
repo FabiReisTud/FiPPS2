@@ -20,7 +20,7 @@
 !
 ! =================================================================================================
 !
-!> @brief 
+!> @brief
 !> Subroutine for computing the shapefunctions of a beam2 element in 3D.
 !
 !> @details
@@ -30,7 +30,7 @@
 !> @author AI, TUD, 2026
 !
 ! =================================================================================================
-subroutine beam2_shape_functions_x_y_z(xi,le,node_coordinates,dNidx,dNidy,dNidz,detjac,jac)
+subroutine beam2_shape_functions_x_y_z(xi,le,node_coordinates,dNidx,dNidy,dNidz,ds,jac)
 ! =================================================================================================
 ! use
 !
@@ -61,14 +61,13 @@ end interface
   double precision, intent(out), dimension(2) :: dNidx !< Derivations with respect to x
   double precision, intent(out), dimension(2) :: dNidy !< Derivations with respect to y
   double precision, intent(out), dimension(2) :: dNidz !< Derivations with respect to z
-  double precision, intent(out)                     :: detjac !< Determinant of the jacobian matrix
-  double precision, intent(out), dimension(3,3) :: jac !< Jacobi matrix
+  double precision, intent(out)               :: ds !< Determinant of the jacobian matrix
+  double precision, intent(out), dimension(3) :: jac !< Jacobi matrix
 !
 ! Internal
 !
   double precision, dimension(2) :: Nlinear, dNlineardxi
-  double precision, dimension(3) :: e
-  double precision               :: e_norm_sq
+  double precision               :: jac_norm_sq
   integer                        :: j
 !
 ! =================================================================================================
@@ -79,7 +78,7 @@ end interface
   dNidy = 0.d0
   dNidz = 0.d0
   jac = 0.d0
-  detjac = 0.d0
+  ds = 0.d0
 !
 ! =================================================================================================
 !
@@ -89,27 +88,23 @@ end interface
   call beam2_shape_functions(xi=xi, le=le, Nlinear=Nlinear, dNlineardxi=dNlineardxi)
 
   ! Compute Jacobian (3x1 for line element)
-  e(1) = 0.5d0 * (node_coordinates(2,1) - node_coordinates(1,1))
-  e(2) = 0.5d0 * (node_coordinates(2,2) - node_coordinates(1,2))
-  e(3) = 0.5d0 * (node_coordinates(2,3) - node_coordinates(1,3))
+  jac(1) = 0.5d0 * (node_coordinates(2,1) - node_coordinates(1,1))
+  jac(2) = 0.5d0 * (node_coordinates(2,2) - node_coordinates(1,2))
+  jac(3) = 0.5d0 * (node_coordinates(2,3) - node_coordinates(1,3))
 
-  jac(1,1) = e(1)
-  jac(2,1) = e(2)
-  jac(3,1) = e(3)
-
-  ! For a 1D element, we'll use the magnitude of e as a placeholder for detjac if needed, 
-  ! but for 1D it is not standard.
-  detjac = 0.d0
+  !
+  ds = sqrt(sum(jac**2))
 
   ! Compute derivations of the shapefunctions with respect to global coordinates
-  ! dN/dx = (dN/dxi) * (e_x / |e|^2)
-  e_norm_sq = sum(e**2)
+  ! dNi/dx = (dN/dxi) * (jac_x / |jac|^2)
+  jac_norm_sq = sum(jac**2)
 
-  if (e_norm_sq > 1.d-12) then
+  ! Use linear shape functions, maybe change in the future
+  if (jac_norm_sq > 1.d-12) then
       do j = 1, 2
-          dNidx(j) = dNlineardxi(j) * e(1) / e_norm_sq
-          dNidy(j) = dNlineardxi(j) * e(2) / e_norm_sq
-          dNidz(j) = dNlineardxi(j) * e(3) / e_norm_sq
+          dNidx(j) = dNlineardxi(j) * jac(1) / jac_norm_sq
+          dNidy(j) = dNlineardxi(j) * jac(2) / jac_norm_sq
+          dNidz(j) = dNlineardxi(j) * jac(3) / jac_norm_sq
       end do
   end if
 
