@@ -144,7 +144,7 @@ end interface
   ! Therefore, compute xi and w_xi manually:
   xi(1) = 0.5 + 1/sqrt(12.0)
   xi(2) = 0.5 - 1/sqrt(12.0)
-  w_xi = 0.5d0
+  w_xi = 1.0d0
 
   ! Iter over Gauss Points
   do ii=1,2
