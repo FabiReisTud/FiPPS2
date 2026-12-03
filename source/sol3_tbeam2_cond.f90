@@ -46,11 +46,47 @@ subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem
 !
 ! =================================================================================================
 !
+! Interfaces
+interface
+  subroutine beam2_get_properties(fesim,ii,AA,I11,I22,I12,It,Emat,Gmat)
+    use fesimulation_typen
+    ! Input
+    integer, intent(in)                             :: ii    !< Beam2-Element-ID
+    ! Output
+    double precision, intent(out)                   :: AA    !< beam cross section area
+    double precision, intent(out)                   :: I11   !< beam cross section moments of inertia about
+    double precision, intent(out)                   :: I22   !< beam cross section moments of inertia about
+    double precision, intent(out)                   :: I12   !< beam cross section product of inertia
+    double precision, intent(out)                   :: It    !< beam cross section torsional moment of inertia
+    double precision, intent(out)                   :: Emat  !< material youngs modulus
+    double precision, intent(out)                   :: Gmat  !< material shear modulus
+    ! Input + Output
+    type(fe_simulation), intent(inout)              :: fesim
+  end subroutine
+  subroutine beam2_shape_functions(xi,le,Ncubic1,Ncubic2,Nlinear,dNcubic1dxi,dNcubic2dxi,dNlineardxi)
+      double precision, intent(in)                          :: xi
+      double precision, intent(in)                          :: le
+      double precision, dimension(2), optional, intent(out) :: Ncubic1
+      double precision, dimension(2), optional, intent(out) :: Ncubic2
+      double precision, dimension(2), optional, intent(out) :: Nlinear
+      double precision, dimension(2), optional, intent(out) :: dNcubic1dxi
+      double precision, dimension(2), optional, intent(out) :: dNcubic2dxi
+      double precision, dimension(2), optional, intent(out) :: dNlineardxi
+    end subroutine beam2_shape_functions
+  subroutine beam2_shape_functions_x_y_z(xi,le,node_coordinates,dNidx,dNidy,dNidz,ds,jac)
+    ! Input
+    double precision  :: xi,le,node_coordinates(2,3)
+    ! Output
+    double precision, intent(out) :: dNidx(2),dNidy(2),dNidz(2),ds,jac(3)
+  end subroutine
+end interface
+! =================================================================================================
+!
 ! Data types
 !
 ! Input
 !
-  type(fe_simulation), intent(in)      :: fesim
+  type(fe_simulation), intent(inout)      :: fesim
   double precision, intent(in)         :: node_coords(2,3)  !< nodal coordinates of element nodes
   integer, intent(in)                  :: node_ids(2)       !< node-ids
   integer, intent(in)                  :: beam2Num           !< index of the beam2 element in fesim%elemente%beam2s
@@ -93,7 +129,7 @@ subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem
   end if
 
   ! Get Nodal temperatures
-  if (allocated(fesim%thermal%temperature)) then
+  if (fesim%thermal%iteration>1) then
       do ii=1,2
           if (node_ids(ii) >= 1 .and. node_ids(ii) <= size(fesim%thermal%temperature)) then
               T_node(ii) = fesim%thermal%temperature(node_ids(ii))
@@ -104,21 +140,26 @@ subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem
   end if
 
   ! Get Gauss points and weights for 2-point 1d-integration
-  call gauss_integration(2, xi, w_xi)
+  ! call gauss_integration(2, xi, w_xi) ! <--cant use this, because it goes from xi=[-1,1], but legacy beam2_shape_function-routine needs xi=[0,1]
+  ! Therefore, compute xi and w_xi manually:
+  xi(1) = 0.5 + 1/sqrt(12.0)
+  xi(2) = 0.5 - 1/sqrt(12.0)
+  w_xi = 0.5d0
 
   ! Iter over Gauss Points
   do ii=1,2
     ! Get shape function etc. @ IP
     call beam2_shape_functions(xi(ii),le,Ncubic1,Ncubic2,Nlinear)
     ! Get Temperature @ IP (linear shape function)
-    T_ip = T_node(1) * Nlinear(1) + T_node(2) * Nlinear(2)
+    T_ip = T_node(1) * Nlinear(1) * w_xi(1) + T_node(2) * Nlinear(2) * w_xi(2)
     ! Get thermal conductivity @ T_ip
     c = thermal_curve_eval(k,T_ip)
     ! Get derivative of shape function @ IP
     call beam2_shape_functions_x_y_z(xi(ii),le,node_coords,dNidx,dNidy,dNidz,ds,jac)
     do jj = 1,2
       do kk =1,2
-        c_elem(jj,kk) = c_elem(jj,kk) + c*w_xi(ii)*ds*(dNidx(jj)*dNidx(kk) + dNidy(jj)*dNidy(kk) + dNidz(jj)*dNidz(kk))
+        c_elem(jj,kk) = c_elem(jj,kk) + c*AA*w_xi(ii)*ds* &
+                        (dNidx(jj)*dNidx(kk) + dNidy(jj)*dNidy(kk) + dNidz(jj)*dNidz(kk))
       end do
     end do
   end do

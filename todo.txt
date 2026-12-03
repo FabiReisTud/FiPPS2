@@ -1,25 +1,13 @@
--implement an mpc w/o penalty factors
--implement convective boundary conditions similarly to flux boundary conditions 
--check edge cases
+Minor:
+o:implement an mpc w/o penalty factors
+o:check edge cases
 	-no thermal boundary conditions defined
 	-only one flux/convection or temperature bc defined --> warning
--implement MPCs with penalty multipliers
-	-add a new dof(temperature=="7") to the definition mpc to ensure,
-	 that no node is slave in more than one mpc, 
-	 which could easily be the case in sol1 (6dofs) 
-	-how to determine the penalty factor?
-	-maybe reordering is not as complicated, as Reddy says
--output of flux onto surfaces of external faces
-	-how to determine if a face is external:
-	all 8 facenodes are not ALL also owned by more than one element
-	fesim%elemente%nodes vs nodelist until more than 1 match
-	-integrate the components of Q-vector across the face
-	-for solid faces, create shellelements in vtk and write the flux to them
--MAJOR: check parallelization procedures, compare parallel results with single-results
 
-Current problems:
--solver does not accept only temperatures from thermal as a load 
-  --> one currently has to define dummy temploads at tbc-nodes
--temploads from sol3 at dependend nodes of mpcs cause error 
-  --> disable error if dof==7, since coupling is only thermal
-  --> otherwise, dont write thermal loads at that node (since it is mechanically couped)  
+MAJOR: 
+o:implement parallelization procedures, compare parallel results with single-results
+
+x:temperatures should be should be set to Tref uniformly before first iteration
+ -should also be according to the boundary conditions, where any are defined,
+  otherwise there may be a large jump in conductivity from the first iteration for temperature-dependent-materials
+

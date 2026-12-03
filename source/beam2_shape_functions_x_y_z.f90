@@ -22,12 +22,14 @@
 !
 !> @brief
 !> Subroutine for computing the shapefunctions of a beam2 element in 3D.
+!> WARNING: The xi-Interval is [0,1] instead of [-1,1]...this is to conform with the existing beam2_shape_functions-routine!
 !
 !> @details
 !> Computes the derivations of the shapefunctions with respect to the global
 !> coordinates.
+!> WARNING: The xi-Interval is [0,1] instead of [-1,1]...this is to conform with the existing beam2_shape_functions-routine!
 !
-!> @author AI, TUD, 2026
+!> @author Reisener, TUD, 2026
 !
 ! =================================================================================================
 subroutine beam2_shape_functions_x_y_z(xi,le,node_coordinates,dNidx,dNidy,dNidz,ds,jac)
@@ -66,7 +68,7 @@ end interface
 !
 ! Internal
 !
-  double precision, dimension(2) :: Nlinear, dNlineardxi
+  double precision, dimension(2) :: Ncubic1,Ncubic2,Nlinear,dNcubic1dxi,dNcubic2dxi,dNlineardxi
   double precision               :: jac_norm_sq
   integer                        :: j
 !
@@ -85,13 +87,12 @@ end interface
 ! Calculation
 !
   ! Get shape functions and their derivatives w.r.t xi
-  call beam2_shape_functions(xi=xi, le=le, Nlinear=Nlinear, dNlineardxi=dNlineardxi)
+  call beam2_shape_functions(xi,le,Ncubic1,Ncubic2,Nlinear,dNcubic1dxi,dNcubic2dxi,dNlineardxi)
 
   ! Compute Jacobian (3x1 for line element)
-  jac(1) = 0.5d0 * (node_coordinates(2,1) - node_coordinates(1,1))
-  jac(2) = 0.5d0 * (node_coordinates(2,2) - node_coordinates(1,2))
-  jac(3) = 0.5d0 * (node_coordinates(2,3) - node_coordinates(1,3))
-
+  jac(1) = (node_coordinates(2,1) - node_coordinates(1,1))/(1.d0)
+  jac(2) = (node_coordinates(2,2) - node_coordinates(1,2))/(1.d0)
+  jac(3) = (node_coordinates(2,3) - node_coordinates(1,3))/(1.d0)
   !
   ds = sqrt(sum(jac**2))
 

@@ -73,7 +73,7 @@ end interface
 ! Data types
 !
 ! Input
-type(fe_simulation), intent(in)                   :: fesim
+type(fe_simulation), intent(inout)                   :: fesim
 double precision, intent(in)                      :: node_coords(8,3)  !< (20,3)-Array containing global coordinates of element nodes
 integer, intent(in)                               :: node_ids(8)       !< 20-Array containing all node-ids for eval of IP-temperature
 integer, intent(in)                               :: tshell8Num        !< number of the lsolid20 element (only used for error messages)
@@ -142,12 +142,6 @@ do ii=1,N
     end do
 end do
 
-! remove very small values (<1e-10) and mirror matrix
-do kk = 1, 8
-    do jj = 1, kk
-        if (abs(tshell8_C(jj,kk)) < 1.d-10) tshell8_C(jj,kk) = 0.d0
-    end do
-end do
 do kk = 1, 8
     do jj = 1, kk-1
         tshell8_C(kk,jj) = tshell8_C(jj,kk)

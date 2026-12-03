@@ -251,12 +251,12 @@ deallocate(node_ids,node_coords,c_elem)
 allocate(node_ids(2),node_coords(2,3),c_elem(2,2))
 do jj=1,size(fesim%elemente%beam2s,1)
     beam2Num = fesim%elemente%beam2s(jj)%eid
-    pid = fesim%elemente%quad8s(jj)%pid ! PropertyID des Elements
+    pid = fesim%elemente%beam2s(jj)%pid ! PropertyID des Elements
     tmidid = fesim%thermal%propthermals(pid)%tmidid ! ID des Thermischen Materials initialisieren
     k = fesim%thermal%materials_td(tmidid)%k! Wärmeleitkoeffizientenkurve holen
 
     if (tmidid .EQ. 0) then
-       write(*,*) 'for quad8 number:                  ', quad8Num
+       write(*,*) 'for beam2 number:                  ', beam2Num
        write(*,*) 'element number:                       ', elemNum
        write(*,*) 'the thermal material could not be found'
        err_code = 2
@@ -268,7 +268,6 @@ do jj=1,size(fesim%elemente%beam2s,1)
         node_ids(ii) = fesim%elemente%beam2s(jj)%nids(ii)
         node_coords(ii,:) = fesim%knoten%nodes(node_ids(ii))%coords
     end do
-
     ! Get local tbeam2_C-Matrix
     call sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem)
 

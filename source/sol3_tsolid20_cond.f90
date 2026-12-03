@@ -45,6 +45,17 @@ implicit none
 ! =================================================================================================
 !
 ! Interfaces
+interface
+  subroutine hexa20_shapefunctions_xi_eta_zeta(xi,eta,zeta,Ni,dNidxi,dNideta,dNidzeta)
+    !use
+    use globale_variablen
+    implicit none
+    !in
+    double precision, intent(in)::xi,eta,zeta
+    !out
+    double precision, optional ,intent(out),dimension(20)::Ni,dNidxi,dNideta,dNidzeta
+  end subroutine
+end interface
 ! =================================================================================================
 !
 ! Data types
@@ -129,9 +140,6 @@ do ii=1,N
         do jj = 1,kk ! node associated with column block, only until kk, as upper third of conduction matrix is later simply mirrored
             ! Hinzufügen des Knotenanteils zur Leitungsmatrix
             tsolid20_C(jj,kk) = tsolid20_C(jj,kk) + c*weight*detJac*(dNidx(jj)*dNidx(kk) + dNidy(jj)*dNidy(kk) + dNidz(jj)*dNidz(kk))
-            if (abs(tsolid20_C(jj,kk))<1e-10) then
-                tsolid20_C(jj,kk) = 0.d0 ! Remove veeeery small values (<1e-10) and
-            end if
         end do
     end do
 end do

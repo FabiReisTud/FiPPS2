@@ -120,7 +120,7 @@ end interface
 
   det_j2d = jt_j(1,1)*jt_j(2,2) - jt_j(1,2)*jt_j(2,1)
 
-  if (det_j2d > 1.d-12) then
+  if (det_j2d > 0.d0) then
       ! Compute (J^T J)^-1
       inv_jt_j(1,1) =  jt_j(2,2) / det_j2d
       inv_jt_j(1,2) = -jt_j(1,2) / det_j2d
