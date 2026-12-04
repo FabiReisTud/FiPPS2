@@ -277,15 +277,13 @@ end interface
   !
   ! Steady state thermal solution solution
     if (fesim%thermal%enabled) then
-        if (rank .eq. 0) then
-          if (fesim%thermal%iterative) then
-            ! while thermal exit criterion (temperature change) is not met, do loop
-            nn = fesim%thermal%max_iterations
-          else
-            nn = 1
-          endif
+        if (fesim%thermal%iterative) then
+          ! while thermal exit criterion (temperature change) is not met, do loop
+          nn = fesim%thermal%max_iterations
+        else
+          nn = 1
+        end if
         ii = 1
-        endif
         do while(ii<=nn .AND. fesim%thermal%successful .EQ. .FALSE.)
             fesim%thermal%iteration = ii ! Set iteration number in thermal state
             if (rank .eq. 0) write(*,*) '====STARTING THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
@@ -319,7 +317,7 @@ end interface
             if (rank .eq. 0) write(*,*) '====FINISHED THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
         end do
         if (fesim%thermal%successful .EQ. .FALSE.) then
-            write(*,*) '====THERMAL SIMULATION DID NOT CONVERGE===='
+            if (rank .eq. 0) write(*,*) '====THERMAL SIMULATION DID NOT CONVERGE===='
         end if
         fesim%is_temperature = .TRUE. ! set nodal temperature load pointer to true to enable the tempload-transition from sol3 to sol1
     end if

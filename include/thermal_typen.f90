@@ -68,7 +68,6 @@ module thermal_typen
     ! MPI-Type Pointer
     !
     logical :: thermal_mpi_type_inited = .false.
-    integer :: mpi_thermal_material_td_type
     integer :: mpi_thermal_convection_type
     integer :: mpi_thermal_flux_type
     integer :: mpi_thermal_property_type
@@ -189,11 +188,32 @@ module thermal_typen
         INTEGER                             :: ii
         INTEGER                             :: ierror
 
-        TYPE(thermal_material_td_type)  :: mattd
+        TYPE(thermal_property_type)     :: prop
         TYPE(thermal_convection_type)   :: conv
         TYPE(thermal_flux_type)         :: flux
-        TYPE(thermal_property_type)     :: prop
+        !***************************************************************************
+        ! thermal_property_type: pid,tmidid
+        !***************************************************************************
+        count = 2
+        ALLOCATE(array_of_blockl(1:count)); ALLOCATE(array_of_types(1:count))
+        ALLOCATE(array_of_disp(1:count)); ALLOCATE(address(1:count))
 
+        array_of_types (1) = MPI_INTEGER
+        array_of_blockl(1) = 1
+        CALL MPI_GET_ADDRESS(prop%propid, address(1), ierror)
+
+        array_of_types (2) = MPI_INTEGER
+        array_of_blockl(2) = 1
+        CALL MPI_GET_ADDRESS(prop%tmidid, address(2), ierror)
+
+        array_of_disp(1) = 0
+        DO ii = 2, count
+            array_of_disp(ii) = address(ii) - address(1)
+        END DO
+
+        CALL MPI_TYPE_CREATE_STRUCT(count, array_of_blockl, array_of_disp, array_of_types, mpi_thermal_property_type, ierror)
+        CALL MPI_TYPE_COMMIT(mpi_thermal_property_type, ierror)
+        DEALLOCATE(array_of_blockl, array_of_types, array_of_disp, address)
         !***************************************************************************
         ! thermal_convection_bc_type: nid1,nid2,nid3,nid4,nid5,nid6,nid7,nid8,h,T_amb
         !***************************************************************************
@@ -416,6 +436,19 @@ module thermal_typen
                 allocate(state%fluxes(num))
             end if
             call MPI_Bcast(state%fluxes, num, MPI_THERMAL_FLUX_TYPE, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+        end if
+
+        ! ------------------------------------------------------------------
+        ! Thermal property (custom MPI type)
+        ! ------------------------------------------------------------------
+        if (is_thermal_prop) then
+            if (rank .eq. 0) num = size(state%propthermals,1)
+            call MPI_Bcast(num, 1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+            if (rank .ne. 0) then
+                if (allocated(state%propthermals)) deallocate(state%propthermals)
+                allocate(state%propthermals(num))
+            end if
+            call MPI_Bcast(state%propthermals, num, MPI_THERMAL_PROPERTY_TYPE, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
         end if
 
     #endif
