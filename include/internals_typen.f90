@@ -43,7 +43,6 @@ type internals_type
   integer                               :: indexBeforeAeroLoad
   integer                               :: highestLID
   integer                               :: highestLIDtemp
-  double precision,dimension(:,:),allocatable :: thermal_dof_map    ! Array für alle thermischen Randbedingung, Format: (NID,TYPE,VAL1,VAL2)
 
 end type internals_type
 

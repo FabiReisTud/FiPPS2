@@ -276,29 +276,31 @@ end interface
   ! =================================================================================================
   !
   ! Steady state thermal solution solution
-    if (fesim%thermal%enabled .AND. rank .eq. 0) then
-        if (fesim%thermal%iterative) then
+    if (fesim%thermal%enabled) then
+        if (rank .eq. 0) then
+          if (fesim%thermal%iterative) then
             ! while thermal exit criterion (temperature change) is not met, do loop
             nn = fesim%thermal%max_iterations
-        else
+          else
             nn = 1
-        endif
+          endif
         ii = 1
+        endif
         do while(ii<=nn .AND. fesim%thermal%successful .EQ. .FALSE.)
             fesim%thermal%iteration = ii ! Set iteration number in thermal state
-            write(*,*) '====STARTING THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
+            if (rank .eq. 0) write(*,*) '====STARTING THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
             ! Assemble matrices
-            write(*,*) 'Starting sol3_assemble'
+            if (rank .eq. 0) write(*,*) 'Starting sol3_assemble'
             call sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
-            write(*,*) 'Finished sol3_assemble'
+            if (rank .eq. 0) write(*,*) 'Finished sol3_assemble'
             ! Solve Matrices
-            write(*,*) 'Starting thermal solve'
+            if (rank .eq. 0) write(*,*) 'Starting thermal solve'
             call sol3_solve(fesim,Tf,Tc,Qf,Qc,Cff,Cfc)
-            write(*,*) 'Finished thermal solve'
+            if (rank .eq. 0) write(*,*) 'Finished thermal solve'
             ! Output to VTK
-            write(*,*) 'Starting thermal output'
+            if (rank .eq. 0) write(*,*) 'Starting thermal output'
             call sol3_output(fesim,Tf,Tc,is_free,is_bc)
-            write(*,*) 'Finished thermal output'
+            if (rank .eq. 0) write(*,*) 'Finished thermal output'
             ! Destroy thermal matrices, Vectors and IndexSets
             call VecDestroy(Tf,ierr); CHKERRA(ierr)
             call VecDestroy(Tc,ierr); CHKERRA(ierr)
@@ -314,7 +316,7 @@ end interface
             call ISDestroy(is_bc,ierr); CHKERRA(ierr)
 
             ii = ii + 1
-            write(*,*) '====FINISHED THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
+            if (rank .eq. 0) write(*,*) '====FINISHED THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
         end do
         if (fesim%thermal%successful .EQ. .FALSE.) then
             write(*,*) '====THERMAL SIMULATION DID NOT CONVERGE===='

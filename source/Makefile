@@ -50,7 +50,6 @@ quad8_mpc_factors.o \
 spc1_mod_dof.o \
 estimate_number_nonzeros_simple.o \
 estimate_number_nonzeros_block.o \
-sol3_set_thermal_dof_map.o \
 sol3_tsolid20_cond.o \
 sol3_tshell8_cond.o \
 sol3_tbeam2_cond.o \

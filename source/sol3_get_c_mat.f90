@@ -250,6 +250,7 @@ deallocate(node_ids,node_coords,c_elem)
 ! BEAM2s
 allocate(node_ids(2),node_coords(2,3),c_elem(2,2))
 do jj=1,size(fesim%elemente%beam2s,1)
+    if (mpi_beam2_proc_dist(jj) .NE. rank) cycle
     beam2Num = fesim%elemente%beam2s(jj)%eid
     pid = fesim%elemente%beam2s(jj)%pid ! PropertyID des Elements
     tmidid = fesim%thermal%propthermals(pid)%tmidid ! ID des Thermischen Materials initialisieren

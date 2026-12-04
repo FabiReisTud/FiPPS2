@@ -69,7 +69,7 @@ subroutine sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
   PetscErrorCode                    :: ierr
   PetscViewer                       :: viewer
 ! Internal other
-  integer                           :: err_code=0
+  integer                           :: err_code=0,rank
   logical                           :: writee=.FALSE.
   PetscInt                          :: is_free_size,is_bc_size
   double precision                  :: C_max
@@ -83,11 +83,6 @@ subroutine sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
 !
 ! Interfaces
 interface
-  subroutine sol3_set_thermal_dof_map(fesim)
-    use fesimulation_typen
-    implicit none
-    type(fe_simulation), intent(inout) :: fesim
-  end subroutine sol3_set_thermal_dof_map
 
   subroutine sol3_get_dof_is(fesim,is_free,is_bc)
     use fesimulation_typen
@@ -128,34 +123,28 @@ end interface
 ! =================================================================================================
 !
 ! Calculation
-
-! Set the thermal_dof_map
-  if (allocated(fesim%internals%thermal_dof_map) .NE. .TRUE.) then
-    write(*,*) 'Starting the setting thermal dof map'
-    call sol3_set_thermal_dof_map(fesim)
-    write(*,*) 'Setting of the thermal dof map finished'
-  end if
-! Get index sets for free and constrained dofs
-  write(*,*) 'Starting the getting of the dof index set'
+call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
+! Get index sets for free and constrained dofs on ALL RANKS
+  if (rank .eq. 0) write(*,*) 'Starting the getting of the dof index set'
   call sol3_get_dof_is(fesim,is_free,is_bc)
-  write(*,*) 'Finished the getting of the dof index set'
-! Assemble C-Matrix
-  write(*,*) 'Starting the assembly of the global conduction matrix'
+  if (rank .eq. 0) write(*,*) 'Finished the getting of the dof index set'
+! Assemble C-Matrix ALL RANKS
+  if (rank .eq. 0) write(*,*) 'Starting the assembly of the global conduction matrix'
   call sol3_get_c_mat(fesim,C)
-  write(*,*) 'Finished the assembly of the global conduction matrix'
-! Get Q, Qf-, Qc-Vector
-  write(*,*) 'Starting the assembly of the q vector'
+  if (rank .eq. 0) write(*,*) 'Finished the assembly of the global conduction matrix'
+! Get Q, Qf-, Qc-Vector ALL RANKS
+  if (rank .eq. 0) write(*,*) 'Starting the assembly of the q vector'
   call sol3_get_q_vec(fesim,C,Q,Qf,Qc,is_free,is_bc)
-  write(*,*) 'Finished the assembly of the q vector'
+  if (rank .eq. 0) write(*,*) 'Finished the assembly of the q vector'
 ! Get C-submatrices
   call MatCreateSubMatrix(C, is_free, is_free, MAT_INITIAL_MATRIX, Cff, ierr); CHKERRQ(ierr)
   call MatCreateSubMatrix(C, is_free, is_bc,   MAT_INITIAL_MATRIX, Cfc, ierr); CHKERRQ(ierr)
   call MatCreateSubMatrix(C, is_bc,   is_free, MAT_INITIAL_MATRIX, Ccf, ierr); CHKERRQ(ierr)
   call MatCreateSubMatrix(C, is_bc,   is_bc,   MAT_INITIAL_MATRIX, Ccc, ierr); CHKERRQ(ierr)
 ! Get T, Tc-Vectors
-  write(*,*) 'Starting the assembly of the T vector'
+  if (rank .eq. 0) write(*,*) 'Starting the assembly of the T vector'
   call sol3_get_t_vec(fesim,Tf,Tc,is_free,is_bc)
-  write(*,*) 'Finished the assembly of the T vector'
+  if (rank .eq. 0) write(*,*) 'Finished the assembly of the T vector'
 
 ! Write the Matrices and Vectors, if requested
   if (writee) then
