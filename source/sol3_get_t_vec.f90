@@ -57,14 +57,14 @@ double precision                :: tVal
 call MPI_Comm_rank(PETSC_COMM_WORLD, rank, ierr); CHKERRQ(ierr)
 
 ! Create Tf-Vector
-call VecCreate(PETSC_COMM_SELF, Tf, ierr); CHKERRQ(ierr)
+call VecCreate(PETSC_COMM_WORLD, Tf, ierr); CHKERRQ(ierr)
 call ISGetSize(is_free,is_free_size,ierr); CHKERRQ(ierr)
 call VecSetSizes(Tf, PETSC_DECIDE, is_free_size, ierr); CHKERRQ(ierr)
 call VecSetFromOptions(Tf, ierr); CHKERRQ(ierr)
 call VecSet(Tf, 0.0d0, ierr); CHKERRQ(ierr)
 
 ! Create Tc-Vector
-call VecCreate(PETSC_COMM_SELF, Tc, ierr); CHKERRQ(ierr)
+call VecCreate(PETSC_COMM_WORLD, Tc, ierr); CHKERRQ(ierr)
 call ISGetSize(is_bc, is_bc_size, ierr); CHKERRQ(ierr)
 !call ISView(is_bc, PETSC_VIEWER_STDOUT_SELF, ierr); CHKERRQ(ierr)
 call VecSetSizes(Tc, PETSC_DECIDE, is_bc_size, ierr); CHKERRQ(ierr)
@@ -90,7 +90,7 @@ do ii=1,size(fesim%lasten%nodetemps)
         if (found == 0) then
             write(*,*) 'ERROR: Temperature BC node not found in is_bc: ', node_id
             call ISRestoreIndices(is_bc, bc_indices, ierr); CHKERRQ(ierr)
-            SETERRQ(PETSC_COMM_SELF, PETSC_ERR_ARG_WRONG, 'Temperature BC node not found in is_bc')
+            SETERRQ(PETSC_COMM_WORLD, PETSC_ERR_ARG_WRONG, 'Temperature BC node not found in is_bc')
         end if
     end if
 end do

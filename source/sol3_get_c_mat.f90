@@ -283,8 +283,6 @@ end do
 deallocate(node_ids,node_coords,c_elem)
 
 ! Set the global mpc_pen to the max of self_mpc_pen from all ranks
-! Wait for all processes to reach this point
-call MPI_Barrier(PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
 call MPI_Allreduce(self_mpc_pen, mpc_pen, 1, MPI_DOUBLE_PRECISION, MPI_MAX, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
 
 !! Add Penalty-MPC-contributions to the C-Matrix
@@ -330,8 +328,6 @@ if (rank == 0) then
 end if
 
 ! Finalize global assembly
-! Wait for all processes to reach this point
-call MPI_Barrier(PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
 call MatAssemblyBegin(C, MAT_FINAL_ASSEMBLY, ierr); CHKERRQ(ierr)
 call MatAssemblyEnd(C, MAT_FINAL_ASSEMBLY, ierr); CHKERRQ(ierr)
 !

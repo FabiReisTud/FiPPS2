@@ -56,6 +56,7 @@ IS,intent(in)                       :: is_free,is_bc
 ! Output
 ! Internal
 Vec                                 :: T
+PetscMPIInt                         :: rank
 PetscErrorCode                      :: ierr
 integer                             :: ii
 PetscViewer                         :: viewer
@@ -71,18 +72,21 @@ logical                             :: writee = .false.
 ! =================================================================================================
 !
 ! Calculation
+call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
 ! Create the global vector T
-call VecCreate(PETSC_COMM_SELF, T, ierr); CHKERRQ(ierr)
+call VecCreate(PETSC_COMM_WORLD, T, ierr); CHKERRQ(ierr)
 call VecSetSizes(T, PETSC_DECIDE, size(fesim%knoten%nodes), ierr); CHKERRQ(ierr)
 call VecSetFromOptions(T, ierr); CHKERRQ(ierr)
 
 ! Get sizes of ISs
-call ISGetSize(is_bc,size_bc,ierr); CHKERRQ(ierr)
-call ISGetSize(is_free,size_free,ierr); CHKERRQ(ierr)
+if (rank == 0) then
+  call ISGetSize(is_bc,size_bc,ierr); CHKERRQ(ierr)
+  call ISGetSize(is_free,size_free,ierr); CHKERRQ(ierr)
+end if
+write(*,*) 'size_bc=',size_bc
 ! Create stride ISs
-call ISCreateStride(PETSC_COMM_SELF,size_bc  ,0,1,is_stride_bc  ,ierr); CHKERRQ(ierr)
-call ISCreateStride(PETSC_COMM_SELF,size_free,0,1,is_stride_free,ierr); CHKERRQ(ierr)
-
+call ISCreateStride(PETSC_COMM_WORLD,size_bc  ,0,1,is_stride_bc  ,ierr); CHKERRQ(ierr)
+call ISCreateStride(PETSC_COMM_WORLD,size_free,0,1,is_stride_free,ierr); CHKERRQ(ierr)
 ! Create scatter_bc
 call VecScatterCreate(Tc,is_stride_bc,T,is_bc,scatter_bc,ierr); CHKERRQ(ierr)
 call VecScatterBegin(scatter_bc,Tc,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
@@ -95,7 +99,7 @@ call   VecScatterEnd(scatter_free,Tf,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKE
 call VecScatterDestroy(scatter_free,ierr); CHKERRQ(ierr)
 
 !!!!! Write T-field to the thermal state
-
+write(*,*)'!!!!! Write T-field to the thermal state'
 ! Convert T to an array
 call VecGetSize(T,size_all,ierr); CHKERRQ(ierr)
 allocate(T_new(size_all),vec_array(size_all))
@@ -141,7 +145,4 @@ if (writee) then
     call vtkoutpointscalar(fesim%thermal%temperature_old, fesim%num_nodes, 'temperature_old')
 end if
 
-
-
-return
 end subroutine

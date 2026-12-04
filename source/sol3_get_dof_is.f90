@@ -110,6 +110,7 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
   ! Create the IndexSets on all proc
   call ISCreateGeneral(PETSC_COMM_WORLD, nfree, freeList, PETSC_COPY_VALUES, is_free, ierr); CHKERRQ(ierr)
   call ISCreateGeneral(PETSC_COMM_WORLD, nbc,   bcList,   PETSC_COPY_VALUES, is_bc,   ierr); CHKERRQ(ierr)
+  write(*,*) 'nbc=',nbc
 
 ! Deallocate on all proc
   deallocate(freeList, bcList)

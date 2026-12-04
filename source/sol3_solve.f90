@@ -59,16 +59,17 @@ Vec                                 :: RHS,RHS2 ! Right-hand-side
 KSP                                 :: ksp      ! Krylov space
 PC                                  :: prec     ! precondition context
 PetscErrorCode                      :: ierr
+PetscMPIInt                         :: rank
 PetscReal                           :: tol=1e-5
 PetscViewer                         :: viewer
-logical                             :: writee=.FALSE.
+logical                             :: writee=.true.
 Vec                                 :: residual
 PetscReal                           :: rnorm,rhsnorm
 !
 ! =================================================================================================
 !
 ! Calculation
-
+call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
 ! Start the RHS
 call VecDuplicate(Qf, RHS, ierr); CHKERRQ(ierr)
 call VecCopy(Qf, RHS, ierr);     CHKERRQ(ierr)
@@ -79,7 +80,7 @@ call MatMult(Cfc,Tc,RHS2, ierr); CHKERRQ(ierr)   ! Multiply Cfc with Tc, save to
 ! Finish RHS
 call VecAXPY(RHS,-1.0d0,RHS2, ierr); CHKERRQ(ierr) ! Subtract RHS2 from RHS(==Qf)
 ! Create linear solver
-call KSPCreate(PETSC_COMM_SELF,ksp, ierr); CHKERRQ(ierr)
+call KSPCreate(PETSC_COMM_WORLD,ksp, ierr); CHKERRQ(ierr)
 ! Set defining Matrix (==A))
 call KSPSetOperators(ksp,Cff,Cff, ierr); CHKERRQ(ierr)
 ! Solver settings (copied from sol1_solve)
@@ -107,26 +108,26 @@ call VecNorm(residual, NORM_2, rnorm, ierr); CHKERRQ(ierr)
 call VecNorm(RHS, NORM_2, rhsnorm, ierr); CHKERRQ(ierr)
 
 if (rhsnorm .gt. 0.0d0) then
-    write(*,*) 'Relative residual = ', rnorm/rhsnorm
+    if (rank==0) write(*,*) 'Relative residual = ', rnorm/rhsnorm
 else
-    write(*,*) 'Absolute residual = ', rnorm
+    if (rank==0) write(*,*) 'Absolute residual = ', rnorm
 endif
 
 call VecDestroy(residual, ierr); CHKERRQ(ierr)
 
 if (writee) then
     ! Export Tf
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'Tf_after_solve.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'Tf_after_solve.txt', viewer, ierr)
     call VecView(Tf, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 
     ! Export RHS
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'RHS_after_solve.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'RHS_after_solve.txt', viewer, ierr)
     call VecView(RHS, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 
     ! Export RHS
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'RHS2_after_solve.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'RHS2_after_solve.txt', viewer, ierr)
     call VecView(RHS2, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 endif

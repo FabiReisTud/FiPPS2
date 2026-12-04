@@ -70,7 +70,7 @@ subroutine sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
   PetscViewer                       :: viewer
 ! Internal other
   integer                           :: err_code=0,rank
-  logical                           :: writee=.FALSE.
+  logical                           :: writee=.false.
   PetscInt                          :: is_free_size,is_bc_size
   double precision                  :: C_max
 !
@@ -123,7 +123,7 @@ end interface
 ! =================================================================================================
 !
 ! Calculation
-call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
+  call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
 ! Get index sets for free and constrained dofs on ALL RANKS
   if (rank .eq. 0) write(*,*) 'Starting the getting of the dof index set'
   call sol3_get_dof_is(fesim,is_free,is_bc)

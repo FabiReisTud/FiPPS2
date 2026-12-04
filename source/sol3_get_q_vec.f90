@@ -92,26 +92,28 @@ end interface
 
 ! Allocate q vector with size = number of thermal DOFs (number of nodes for temperature)
 nsize = fesim%num_nodes
-call VecCreate(PETSC_COMM_SELF, q, ierr); CHKERRQ(ierr)
+call VecCreate(PETSC_COMM_WORLD, q, ierr); CHKERRQ(ierr)
 call VecSetSizes(q, PETSC_DECIDE, nsize, ierr); CHKERRQ(ierr)
 call VecSetFromOptions(q, ierr); CHKERRQ(ierr)
 call VecSet(q, 0.0d0, ierr); CHKERRQ(ierr)
 
-! Allocate temporary arrays for setting values
-allocate(q_array(nsize))
-allocate(q_indices(nsize))
+if (rank==0) then
 
-! Initialize arrays
-q_array = 0.0d0
-do ii = 1, nsize
+  ! Allocate temporary arrays for setting values
+  allocate(q_array(nsize))
+  allocate(q_indices(nsize))
+
+  ! Initialize arrays
+  q_array = 0.0d0
+  do ii = 1, nsize
     q_indices(ii) = ii - 1  ! PETSc zero-based indexing
-end do
+  end do
 
-! =================================================================================================
-!
-! Assemble flux BC contributions
-!
-do ii = 1, size(fesim%thermal%fluxes)
+  ! =================================================================================================
+  !
+  ! Assemble flux BC contributions
+  !
+  do ii = 1, size(fesim%thermal%fluxes)
     q_flux      = -fesim%thermal%fluxes(ii)%q
     node_ids(1) = fesim%thermal%fluxes(ii)%nid1
     node_ids(2) = fesim%thermal%fluxes(ii)%nid2
@@ -126,26 +128,26 @@ do ii = 1, size(fesim%thermal%fluxes)
     q_local = 0.d0 ! Init the local q-contribution-vector
     ! Get coordinates of the eight surface nodes
     do jj = 1, 8
-        node_coords(jj,:) = fesim%knoten%nodes(node_ids(jj))%coords
+      node_coords(jj,:) = fesim%knoten%nodes(node_ids(jj))%coords
     end do
 
     call integration_points_2d( 2, "Gauss",   xi_ip, w_xi, 2, "Gauss",  eta_ip, w_eta)
     do ip=1,4   ! Iter through Integration Points
-        w_ip = w_xi(ip)*w_eta(ip)
-        call quad8_ansatzfunction_xieta(xi_ip(ip), eta_ip(ip), Ni, dNidxi,dNideta)
-        detJ = j_s(xi_ip(ip),eta_ip(ip),node_coords) ! area scaling factor
-        q_local = q_local + q_flux * Ni * detJ * w_ip
+      w_ip = w_xi(ip)*w_eta(ip)
+      call quad8_ansatzfunction_xieta(xi_ip(ip), eta_ip(ip), Ni, dNidxi,dNideta)
+      detJ = j_s(xi_ip(ip),eta_ip(ip),node_coords) ! area scaling factor
+      q_local = q_local + q_flux * Ni * detJ * w_ip
     end do
 
     do jj = 1, 8
-        q_array(node_ids(jj)) = q_array(node_ids(jj)) + q_local(jj)
+      q_array(node_ids(jj)) = q_array(node_ids(jj)) + q_local(jj)
     end do
-end do
-! =================================================================================================
-!
-! Assemble convection BC contributions
-!
-do ii = 1, size(fesim%thermal%convections)
+  end do
+  ! =================================================================================================
+  !
+  ! Assemble convection BC contributions
+  !
+  do ii = 1, size(fesim%thermal%convections)
     node_ids(1) = fesim%thermal%convections(ii)%nid1
     node_ids(2) = fesim%thermal%convections(ii)%nid2
     node_ids(3) = fesim%thermal%convections(ii)%nid3
@@ -163,42 +165,45 @@ do ii = 1, size(fesim%thermal%convections)
     T_nodes = fesim%thermal%tref ! Init the node-temperature-vector
     ! Get coordinates of the eight surface nodes, get their temperature
     do jj = 1, 8
-        node_coords(jj,:) = fesim%knoten%nodes(node_ids(jj))%coords
-        if (fesim%thermal%iteration .GT. 1) then
-            T_nodes(jj) = fesim%thermal%temperature(node_ids(jj))
-        end if
+      node_coords(jj,:) = fesim%knoten%nodes(node_ids(jj))%coords
+      if (fesim%thermal%iteration .GT. 1) then
+        T_nodes(jj) = fesim%thermal%temperature(node_ids(jj))
+      end if
     end do
 
     call integration_points_2d( 2, "Gauss",   xi_ip, w_xi, 2, "Gauss",  eta_ip, w_eta)
     do ip=1,4   ! Integrate by iterating through all Integration Points
-        w_ip = w_xi(ip)*w_eta(ip)
-        call quad8_ansatzfunction_xieta(xi_ip(ip), eta_ip(ip), Ni, dNidxi,dNideta)
-        detJ = j_s(xi_ip(ip),eta_ip(ip),node_coords) ! determinante of Jacobi Matrix
+      w_ip = w_xi(ip)*w_eta(ip)
+      call quad8_ansatzfunction_xieta(xi_ip(ip), eta_ip(ip), Ni, dNidxi,dNideta)
+      detJ = j_s(xi_ip(ip),eta_ip(ip),node_coords) ! determinante of Jacobi Matrix
 
-        ! RHS-contribution of Convective Boundary Condition
-        q_flux = h_conv * T_amb ! T_ip > T_amb -> q_flux<0 -> heat is added to the element
-        q_local = q_local + Ni * q_flux * detJ * w_ip ! Add IP-contribution to local q-Vector on the RHS
+      ! RHS-contribution of Convective Boundary Condition
+      q_flux = h_conv * T_amb ! T_ip > T_amb -> q_flux<0 -> heat is added to the element
+      q_local = q_local + Ni * q_flux * detJ * w_ip ! Add IP-contribution to local q-Vector on the RHS
 
-        ! Assemble LHS-contribution of Convective Boundary Condition
-        do jj=1,8
-            do kk=1,8
-                H_local(jj,kk) = H_local(jj,kk) + h_conv*Ni(jj)*Ni(kk)*detJ*w_ip
-            end do
+      ! Assemble LHS-contribution of Convective Boundary Condition
+      do jj=1,8
+        do kk=1,8
+          H_local(jj,kk) = H_local(jj,kk) + h_conv*Ni(jj)*Ni(kk)*detJ*w_ip
         end do
-
+      end do
     end do
     ! Add to Array for RHS-Vector
     do jj = 1, 8
-        q_array(node_ids(jj)) = q_array(node_ids(jj)) + q_local(jj)
+      q_array(node_ids(jj)) = q_array(node_ids(jj)) + q_local(jj)
     end do
 
     ! Add LHS-contribution to C-Matrix directly
     call MatSetValues(C,8,node_ids-1,8,node_ids-1,H_local,ADD_VALUES,ierr); CHKERRQ(ierr)
-end do
+  end do
 
-! =================================================================================================
-! Transport the q_array into PETSc vector q at q_indices
-call VecSetValues(q, nsize, q_indices, q_array, INSERT_VALUES, ierr); CHKERRQ(ierr)
+  ! =================================================================================================
+  ! Transport the q_array into PETSc vector q at q_indices
+  call VecSetValues(q, nsize, q_indices, q_array, INSERT_VALUES, ierr); CHKERRQ(ierr)
+  ! Deallocate temporaries
+  deallocate(q_array)
+  deallocate(q_indices)
+end if
 ! Assemble q-vector
 call VecAssemblyBegin(q, ierr); CHKERRQ(ierr)
 call VecAssemblyEnd(q, ierr); CHKERRQ(ierr)
@@ -220,9 +225,6 @@ call VecDuplicate(qc_view,qc,ierr); CHKERRQ(ierr)
 call VecCopy(qc_view,qc,ierr); CHKERRQ(ierr)
 call VecRestoreSubVector(q,is_bc,qc_view,ierr); CHKERRQ(ierr)
 call VecDestroy(qc_view,ierr); CHKERRQ(ierr)
-! Deallocate temporaries
-deallocate(q_array)
-deallocate(q_indices)
 
 ! C-Mat-Assembly
 call MatAssemblyBegin(C, MAT_FINAL_ASSEMBLY, ierr); CHKERRQ(ierr)
