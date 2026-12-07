@@ -67,7 +67,7 @@ PetscScalar, pointer                :: vec_array(:)
 double precision,allocatable        :: T_new(:)
 character(100)                      :: fname
 double precision                    :: eps
-logical                             :: writee = .false.
+logical                             :: writee = .true.
 !
 ! =================================================================================================
 !
@@ -79,10 +79,8 @@ call VecSetSizes(T, PETSC_DECIDE, size(fesim%knoten%nodes), ierr); CHKERRQ(ierr)
 call VecSetFromOptions(T, ierr); CHKERRQ(ierr)
 
 ! Get sizes of ISs
-if (rank == 0) then
-  call ISGetSize(is_bc,size_bc,ierr); CHKERRQ(ierr)
-  call ISGetSize(is_free,size_free,ierr); CHKERRQ(ierr)
-end if
+call ISGetSize(is_bc,size_bc,ierr); CHKERRQ(ierr)
+call ISGetSize(is_free,size_free,ierr); CHKERRQ(ierr)
 write(*,*) 'size_bc=',size_bc
 ! Create stride ISs
 call ISCreateStride(PETSC_COMM_WORLD,size_bc  ,0,1,is_stride_bc  ,ierr); CHKERRQ(ierr)

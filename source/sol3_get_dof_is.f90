@@ -38,6 +38,7 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
   use petscis
   use fesimulation_typen
   use internals_typen
+  use globale_variablen
 !
 ! =================================================================================================
 !
@@ -49,71 +50,60 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
 ! Output
   IS, intent(out)                 :: is_free, is_bc
 ! Internal PETSC
-  PetscInt                        :: nfree, nbc
-  PetscInt, allocatable           :: freeList(:),bcList(:),bcmap(:,:)
+  PetscInt                        :: nnodes_global,nfree_local,nbc_local,mpisize,nid
+  PetscInt, allocatable           :: freeList_local(:),bcList_local(:)
+  PetscInt, allocatable           :: bcMap(:,:) ! Index==NID | Rank | 0/1 (free/bc)
   PetscErrorCode                  :: ierr
 ! Internal other
-  integer                         :: ii,ii_free,ii_bc,jj
+  integer                         :: ii,ii_free,ii_bc,jj,jj_bc,jj_free
   integer                         :: err_code=0,rank
 ! =================================================================================================
 !
 ! Initialisation
-  nbc=0
-  nfree=0
 !
 !
 ! =================================================================================================
 !
 ! Calculation
-  call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
-  ! Write the map on 0
-  allocate(bcmap(size(fesim%knoten%nodes),2))
-  if (rank == 0) then
-    nfree = size(fesim%knoten%nodes)
-    do ii=1,size(fesim%knoten%nodes)
-      bcmap(ii,1)=fesim%knoten%nodes(ii)%nid
-      bcmap(ii,2)=0
-      do jj=1,size(fesim%lasten%nodetemps)
-        if (fesim%lasten%nodetemps(jj)%nid==bcmap(ii,1)) then
-          bcmap(ii,2) = 1
-          nbc   = nbc   + 1
-          nfree = nfree - 1
-          exit
-        end if
-      end do
-    end do
-  end if
+  call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr) ! Get rank
+  ! Get the size of local nodes on rank
+  nnodes_global = size(fesim%knoten%nodes)
+  allocate(bcMap(nnodes_global,2))
+  bcMap(:,1) = mpi_node_proc_dist ! rank
+  bcMap(:,2) = 0                  ! noBC
+  do ii=1,size(fesim%lasten%nodetemps)
+    nid = fesim%lasten%nodetemps(ii)%nid
+    if (nid /= 0) then
+      bcMap(nid,2) = 1            ! hasBC
+    end if
+  end do
 
-  ! Allocate on all
-  call MPI_Bcast(nfree, 1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
-  call MPI_Bcast(nbc,   1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
-  allocate(freeList(nfree), bcList(nbc))
+  nfree_local = count((bcMap(:,1)==rank) .and. (bcMap(:,2)==0))
+    nbc_local = count((bcMap(:,1)==rank) .and. (bcMap(:,2)==1))
+  allocate(freeList_local(nfree_local),bcList_local(nbc_local))
 
-  ! Write the free(index)List and the bc(index)List on 0
-  if (rank ==0) then
-    ii_free = 0
-    ii_bc   = 0
-    do ii = 1, size(bcmap, dim=1)
-      if (bcmap(ii,2) == 0) then           ! If type is set to 0, that dof is free
-        ii_free = ii_free + 1
-        freeList(ii_free) = bcmap(ii,1) - 1 ! Shift to 0-based PETSc indexing from Node 1-based indices
-      else
-        ii_bc = ii_bc + 1
-        bcList(ii_bc)     = bcmap(ii,1) - 1 ! Shift to 0-based PETSc indexing from Node 1-based indices
+  ! Iter through bcMap and indices write to local lists
+  jj_free= 1
+  jj_bc  = 1
+  do ii=1,size(bcMap,dim=1)
+    if (bcMap(ii,1)==rank) then
+      if (bcMap(ii,2)==0) then
+        freeList_local = ii
+        jj_free = jj_free + 1
+      else if (bcMap(ii,2)==1) then
+        bcList_local = ii
+        jj_bc = jj_bc + 1
       end if
-    end do
-  end if
+    end if
+  end do
 
-  ! Broadcast the indexLists
-  call MPI_Bcast(freeList, nfree, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
-  call MPI_Bcast(bcList,   nbc,   MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
   ! Create the IndexSets on all proc
-  call ISCreateGeneral(PETSC_COMM_WORLD, nfree, freeList, PETSC_COPY_VALUES, is_free, ierr); CHKERRQ(ierr)
-  call ISCreateGeneral(PETSC_COMM_WORLD, nbc,   bcList,   PETSC_COPY_VALUES, is_bc,   ierr); CHKERRQ(ierr)
-  write(*,*) 'nbc=',nbc
+  call ISCreateGeneral(PETSC_COMM_WORLD, nfree_local, freeList_local, PETSC_COPY_VALUES, is_free, ierr); CHKERRQ(ierr)
+  call ISCreateGeneral(PETSC_COMM_WORLD, nbc_local,   bcList_local,   PETSC_COPY_VALUES, is_bc,   ierr); CHKERRQ(ierr)
+  write(*,*) 'rank=',rank,' nfree_local=',nfree_local, ' nbc_local=',nbc_local
 
 ! Deallocate on all proc
-  deallocate(freeList, bcList)
+  deallocate(freeList_local, bcList_local,bcMap)
 ! =================================================================================================
 !
 ! Error handling

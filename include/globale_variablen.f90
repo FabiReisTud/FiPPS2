@@ -42,6 +42,7 @@ implicit none
 !
 
 ! Diese Felder werden nicht in den, im Modul enthaltenen Subroutinen �ber MPI kommuniziert
+integer, allocatable, dimension(:)  :: mpi_node_proc_dist
 integer, allocatable, dimension(:)  :: mpi_beam2_proc_dist
 integer, allocatable, dimension(:)  :: mpi_quad8_proc_dist
 integer, allocatable, dimension(:)  :: mpi_lsolid20_proc_dist

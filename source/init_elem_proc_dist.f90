@@ -45,8 +45,35 @@ subroutine init_elem_proc_dist(fesim,mpisize)
   type(fe_simulation) :: fesim
   PetscMPIInt :: mpisize
   integer     :: ii, elem, offset
-  integer     :: beam2_num,quad8_num,lsolid20_num, num, rem
+  integer     :: node_num,beam2_num,quad8_num,lsolid20_num, num, rem
   integer, dimension(mpisize) :: elem_num_p_proc
+
+  if (fesim%is_node .eq. .true.) then
+    node_num = size(fesim%knoten%nodes,1)
+    allocate(mpi_node_proc_dist(node_num))
+
+    mpi_node_proc_dist = 0
+
+    num = node_num / mpisize
+
+    rem = MOD(node_num,mpisize)
+
+    elem_num_p_proc = num
+
+    do ii = 1, rem
+
+      elem_num_p_proc(ii) = elem_num_p_proc(ii) + 1
+
+    end do
+
+    offset = elem_num_p_proc(1)
+    do ii = 2, mpisize
+      do elem = offset+1, offset+elem_num_p_proc(ii)
+        mpi_node_proc_dist(elem) = ii-1
+      end do
+      offset = offset + elem_num_p_proc(ii)
+    end do
+  end if
 
   if (fesim%is_beam2 .eq. .true.) then
 
