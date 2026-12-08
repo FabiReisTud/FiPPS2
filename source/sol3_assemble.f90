@@ -70,7 +70,7 @@ subroutine sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
   PetscViewer                       :: viewer
 ! Internal other
   integer                           :: err_code=0,rank
-  logical                           :: writee=.false.
+  logical                           :: writee=.true.
   PetscInt                          :: is_free_size,is_bc_size
   double precision                  :: C_max
 !
@@ -126,6 +126,7 @@ end interface
   call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
 ! Get index sets for free and constrained dofs on ALL RANKS
   if (rank .eq. 0) write(*,*) 'Starting the getting of the dof index set'
+  flush(6)
   call sol3_get_dof_is(fesim,is_free,is_bc)
   if (rank .eq. 0) write(*,*) 'Finished the getting of the dof index set'
 ! Assemble C-Matrix ALL RANKS
@@ -148,51 +149,51 @@ end interface
 
 ! Write the Matrices and Vectors, if requested
   if (writee) then
-    write(*,*) 'Starting export of thermal matrices and vectors'
+    if (rank==0) write(*,*) 'Starting export of thermal matrices and vectors'
     ! Export is_bc
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'IS_bc.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'IS_bc.txt', viewer, ierr)
     call ISView(is_bc,viewer,ierr)
     call PetscViewerDestroy(viewer, ierr)
 
     ! Export is_free
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'IS_free.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'IS_free.txt', viewer, ierr)
     call ISView(is_free,viewer,ierr)
     call PetscViewerDestroy(viewer, ierr)
 
     ! Matrices and vectors
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'C.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'C.txt', viewer, ierr)
     call MatView(C, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'Cff.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'Cff.txt', viewer, ierr)
     call MatView(Cff, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'Cfc.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'Cfc.txt', viewer, ierr)
     call MatView(Cfc, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'Ccf.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'Ccf.txt', viewer, ierr)
     call MatView(Ccf, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'Ccc.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'Ccc.txt', viewer, ierr)
     call MatView(Ccc, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'Tc.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'Tc.txt', viewer, ierr)
     call VecView(Tc, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'Qf.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'Qf.txt', viewer, ierr)
     call VecView(Qf, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 
-    call PetscViewerASCIIOpen(PETSC_COMM_SELF, 'Qc.txt', viewer, ierr)
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'Qc.txt', viewer, ierr)
     call VecView(Qc, viewer, ierr)
     call PetscViewerDestroy(viewer, ierr)
 
-    write(*,*) 'Finished export of thermal matrices and vectors'
+    if (rank==0) write(*,*) 'Finished export of thermal matrices and vectors'
   end if
 ! Cleanup
 ! =================================================================================================

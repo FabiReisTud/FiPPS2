@@ -75,45 +75,40 @@ logical                             :: writee = .true.
 call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
 ! Create the global vector T
 call VecCreate(PETSC_COMM_WORLD, T, ierr); CHKERRQ(ierr)
-call VecSetSizes(T, PETSC_DECIDE, size(fesim%knoten%nodes), ierr); CHKERRQ(ierr)
+call VecSetSizes(T, PETSC_DECIDE, fesim%num_nodes, ierr); CHKERRQ(ierr)
 call VecSetFromOptions(T, ierr); CHKERRQ(ierr)
 
 ! Get sizes of ISs
-call ISGetSize(is_bc,size_bc,ierr); CHKERRQ(ierr)
-call ISGetSize(is_free,size_free,ierr); CHKERRQ(ierr)
-write(*,*) 'size_bc=',size_bc
-! Create stride ISs
-call ISCreateStride(PETSC_COMM_WORLD,size_bc  ,0,1,is_stride_bc  ,ierr); CHKERRQ(ierr)
-call ISCreateStride(PETSC_COMM_WORLD,size_free,0,1,is_stride_free,ierr); CHKERRQ(ierr)
-! Create scatter_bc
-call VecScatterCreate(Tc,is_stride_bc,T,is_bc,scatter_bc,ierr); CHKERRQ(ierr)
-call VecScatterBegin(scatter_bc,Tc,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
-call   VecScatterEnd(scatter_bc,Tc,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
-call VecScatterDestroy(scatter_bc,ierr); CHKERRQ(ierr)
-! Create scatter_free
-call VecScatterCreate(Tf,is_stride_free,T,is_free,scatter_free,ierr); CHKERRQ(ierr)
-call VecScatterBegin(scatter_free,Tf,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
-call   VecScatterEnd(scatter_free,Tf,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
-call VecScatterDestroy(scatter_free,ierr); CHKERRQ(ierr)
+call ISGetLocalSize(is_bc,size_bc,ierr); CHKERRQ(ierr)
+if (size_bc > 0) then
+  call ISCreateStride(PETSC_COMM_WORLD,size_bc  ,0,1,is_stride_bc  ,ierr); CHKERRQ(ierr) ! Create stride ISs, numbered 0,1,2,3,4,5,6,...
+  call VecScatterCreate(Tc,is_stride_bc,T,is_bc,scatter_bc,ierr); CHKERRQ(ierr) ! Create scatter_bc
+  call VecScatterBegin(scatter_bc,Tc,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
+  call   VecScatterEnd(scatter_bc,Tc,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
+  call VecScatterDestroy(scatter_bc,ierr); CHKERRQ(ierr)
+end if
 
+call ISGetLocalSize(is_free,size_free,ierr); CHKERRQ(ierr)
+if (size_free > 0) then
+  call ISCreateStride(PETSC_COMM_WORLD,size_free,0,1,is_stride_free,ierr); CHKERRQ(ierr)
+  call VecScatterCreate(Tf,is_stride_free,T,is_free,scatter_free,ierr); CHKERRQ(ierr)
+  call VecScatterBegin(scatter_free,Tf,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
+  call   VecScatterEnd(scatter_free,Tf,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
+  call VecScatterDestroy(scatter_free,ierr); CHKERRQ(ierr)
+end if
 !!!!! Write T-field to the thermal state
-write(*,*)'!!!!! Write T-field to the thermal state'
-! Convert T to an array
-call VecGetSize(T,size_all,ierr); CHKERRQ(ierr)
-allocate(T_new(size_all),vec_array(size_all))
-call VecGetArrayF90(T, vec_array, ierr); CHKERRQ(ierr)
-T_new = vec_array
-call VecRestoreArrayF90(T, vec_array, ierr); CHKERRQ(ierr) ! Restore
-! On the first iteration, allocate the temperature fields
+
+! Write the calculated T-Vector to the thermal state
 if (fesim%thermal%iteration==1) then
-    allocate(fesim%thermal%temperature(fesim%num_nodes),fesim%thermal%temperature_old(fesim%num_nodes))
     fesim%thermal%temperature_old = fesim%thermal%tref ! On the first iteration, set the old temperature to the reference temperature
 else
     fesim%thermal%temperature_old = fesim%thermal%temperature
 end if
 
 !!!!! Check for Convergence
-if (fesim%thermal%iterative .AND. fesim%thermal%iteration>=2) then
+if (.NOT. fesim%thermal%iterative) then
+    fesim%thermal%successful = .TRUE.
+else if (fesim%thermal%iterative .AND. fesim%thermal%iteration>=2) then
     eps = dot_product(T_new - fesim%thermal%temperature_old,T_new - fesim%thermal%temperature_old)
     eps = eps / dot_product(fesim%thermal%temperature_old,fesim%thermal%temperature_old)
     write(*,*) 'Thermal temperature change norm = ',eps
@@ -134,6 +129,7 @@ end if
 
 !!!!! Output to VTK
 if (writee) then
+    if (rank==0) write(*,*)'!!!!! Write T-field to the thermal state'
     write(fname, '("output_thermal_", I0, ".vtk")') fesim%thermal%iteration
     call vtkoutprep(fname)               ! VTK-Datei öffnen und vorbereiten
     call vtkoutmesh(fesim)                              ! Write mesh

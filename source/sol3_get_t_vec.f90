@@ -21,7 +21,7 @@
 ! =================================================================================================
 !
 !> @brief
-!> subroutine for creating the global temperature vector q
+!> subroutine for creating the global temperature vector t
 !
 !> @details
 !> subroutine for creating the global temperature vector
@@ -49,6 +49,7 @@ PetscMPIInt                     :: rank
 PetscInt                        :: ii, jj, node_id, tc_index, is_bc_size, is_free_size, found
 PetscInt, pointer               :: bc_indices(:)
 double precision                :: tVal
+Vec                             :: T_full, Tc_view, Tf_view
 
 ! =================================================================================================
 !
@@ -57,44 +58,38 @@ double precision                :: tVal
 call MPI_Comm_rank(PETSC_COMM_WORLD, rank, ierr); CHKERRQ(ierr)
 
 ! Create Tf-Vector
-call VecCreate(PETSC_COMM_WORLD, Tf, ierr); CHKERRQ(ierr)
-call ISGetSize(is_free,is_free_size,ierr); CHKERRQ(ierr)
-call VecSetSizes(Tf, PETSC_DECIDE, is_free_size, ierr); CHKERRQ(ierr)
-call VecSetFromOptions(Tf, ierr); CHKERRQ(ierr)
-call VecSet(Tf, 0.0d0, ierr); CHKERRQ(ierr)
+! Create full-size temporary vector to extract conforming subvectors
+call VecCreate(PETSC_COMM_WORLD, T_full, ierr); CHKERRQ(ierr)
+call VecSetSizes(T_full, PETSC_DECIDE, fesim%num_nodes, ierr); CHKERRQ(ierr)
+call VecSetFromOptions(T_full, ierr); CHKERRQ(ierr)
+call VecSet(T_full, 0.0d0, ierr); CHKERRQ(ierr)
 
-! Create Tc-Vector
-call VecCreate(PETSC_COMM_WORLD, Tc, ierr); CHKERRQ(ierr)
-call ISGetSize(is_bc, is_bc_size, ierr); CHKERRQ(ierr)
-!call ISView(is_bc, PETSC_VIEWER_STDOUT_SELF, ierr); CHKERRQ(ierr)
-call VecSetSizes(Tc, PETSC_DECIDE, is_bc_size, ierr); CHKERRQ(ierr)
-call VecSetFromOptions(Tc, ierr); CHKERRQ(ierr)
-call VecSet(Tc, 0.0d0, ierr); CHKERRQ(ierr)
-
-! Set the Tc-Vector
-call ISGetIndicesF90(is_bc, bc_indices, ierr); CHKERRQ(ierr)
+! Fill the full vector with current nodal temperatures
 do ii=1,size(fesim%lasten%nodetemps)
-    if (fesim%lasten%nodetemps(ii)%nid /= 0) then
-        tVal = fesim%lasten%nodetemps(ii)%temp
-        node_id = fesim%lasten%nodetemps(ii)%nid
-        found = 0
-        ! Find the position of node_id-1 in is_bc
-        do jj = 0, is_bc_size-1
-            if (bc_indices(jj+1) == node_id-1) then
-                call VecSetValue(Tc, jj, tVal, INSERT_VALUES, ierr); CHKERRQ(ierr)
-                found = 1
-                exit
-            end if
-        end do
-
-        if (found == 0) then
-            write(*,*) 'ERROR: Temperature BC node not found in is_bc: ', node_id
-            call ISRestoreIndices(is_bc, bc_indices, ierr); CHKERRQ(ierr)
-            SETERRQ(PETSC_COMM_WORLD, PETSC_ERR_ARG_WRONG, 'Temperature BC node not found in is_bc')
-        end if
+    node_id = fesim%lasten%nodetemps(ii)%nid
+    if (node_id /= 0) then
+        call VecSetValue(T_full, node_id-1, fesim%lasten%nodetemps(ii)%temp, INSERT_VALUES, ierr); CHKERRQ(ierr)
     end if
 end do
-call ISRestoreIndicesF90(is_bc, bc_indices, ierr); CHKERRQ(ierr)
+call VecAssemblyBegin(T_full, ierr); CHKERRQ(ierr)
+call VecAssemblyEnd(T_full, ierr); CHKERRQ(ierr)
+
+! Extract Tf (free DOFs)
+call VecGetSubVector(T_full, is_free, Tf_view, ierr); CHKERRQ(ierr)
+call VecDuplicate(Tf_view, Tf, ierr); CHKERRQ(ierr)
+call VecCopy(Tf_view, Tf, ierr); CHKERRQ(ierr)
+call VecRestoreSubVector(T_full, is_free, Tf_view, ierr); CHKERRQ(ierr)
+
+! Extract Tc (constrained DOFs)
+call VecGetSubVector(T_full, is_bc, Tc_view, ierr); CHKERRQ(ierr)
+call VecDuplicate(Tc_view, Tc, ierr); CHKERRQ(ierr)
+call VecCopy(Tc_view, Tc, ierr); CHKERRQ(ierr)
+call VecRestoreSubVector(T_full, is_bc, Tc_view, ierr); CHKERRQ(ierr)
+
+! Cleanup temporaries
+call VecDestroy(T_full, ierr); CHKERRQ(ierr)
+call VecDestroy(Tf_view, ierr); CHKERRQ(ierr)
+call VecDestroy(Tc_view, ierr); CHKERRQ(ierr)
 
 ! Assemble Tf-vector
 call VecAssemblyBegin(Tf, ierr); CHKERRQ(ierr)

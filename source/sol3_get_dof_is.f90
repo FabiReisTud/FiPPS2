@@ -80,30 +80,31 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
 
   nfree_local = count((bcMap(:,1)==rank) .and. (bcMap(:,2)==0))
     nbc_local = count((bcMap(:,1)==rank) .and. (bcMap(:,2)==1))
-  allocate(freeList_local(nfree_local),bcList_local(nbc_local))
-
+  allocate(freeList_local(nfree_local))
+  allocate(bcList_local(nbc_local))
   ! Iter through bcMap and indices write to local lists
   jj_free= 1
   jj_bc  = 1
   do ii=1,size(bcMap,dim=1)
     if (bcMap(ii,1)==rank) then
       if (bcMap(ii,2)==0) then
-        freeList_local = ii
+        freeList_local(jj_free) = ii - 1
         jj_free = jj_free + 1
       else if (bcMap(ii,2)==1) then
-        bcList_local = ii
+        bcList_local(jj_bc) = ii - 1
         jj_bc = jj_bc + 1
       end if
     end if
   end do
 
-  ! Create the IndexSets on all proc
-  call ISCreateGeneral(PETSC_COMM_WORLD, nfree_local, freeList_local, PETSC_COPY_VALUES, is_free, ierr); CHKERRQ(ierr)
-  call ISCreateGeneral(PETSC_COMM_WORLD, nbc_local,   bcList_local,   PETSC_COPY_VALUES, is_bc,   ierr); CHKERRQ(ierr)
-  write(*,*) 'rank=',rank,' nfree_local=',nfree_local, ' nbc_local=',nbc_local
+  ! Create the IndexSets
+  call ISCreateGeneral(PETSC_COMM_WORLD, max(1, nfree_local), freeList_local, PETSC_COPY_VALUES, is_free, ierr); CHKERRQ(ierr)
+  call ISCreateGeneral(PETSC_COMM_WORLD, max(1, nbc_local), bcList_local, PETSC_COPY_VALUES, is_bc, ierr); CHKERRQ(ierr)
 
 ! Deallocate on all proc
-  deallocate(freeList_local, bcList_local,bcMap)
+  if (allocated(freeList_local)) deallocate(freeList_local)
+  if (allocated(bcList_local)) deallocate(bcList_local)
+  if (allocated(bcMap)) deallocate(bcMap)
 ! =================================================================================================
 !
 ! Error handling
