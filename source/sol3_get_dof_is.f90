@@ -54,9 +54,11 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
   PetscInt, allocatable           :: freeList_local(:),bcList_local(:)
   PetscInt, allocatable           :: bcMap(:,:) ! Index==NID | Rank | 0/1 (free/bc)
   PetscErrorCode                  :: ierr
+  PetscViewer                     :: viewer
 ! Internal other
   integer                         :: ii,ii_free,ii_bc,jj,jj_bc,jj_free
   integer                         :: err_code=0,rank
+  logical                         :: writee=.true.
 ! =================================================================================================
 !
 ! Initialisation
@@ -98,13 +100,25 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
   end do
 
   ! Create the IndexSets
-  call ISCreateGeneral(PETSC_COMM_WORLD, max(1, nfree_local), freeList_local, PETSC_COPY_VALUES, is_free, ierr); CHKERRQ(ierr)
-  call ISCreateGeneral(PETSC_COMM_WORLD, max(1, nbc_local), bcList_local, PETSC_COPY_VALUES, is_bc, ierr); CHKERRQ(ierr)
+  call ISCreateGeneral(PETSC_COMM_WORLD, nfree_local, freeList_local, PETSC_COPY_VALUES, is_free, ierr); CHKERRQ(ierr)
+  call ISCreateGeneral(PETSC_COMM_WORLD, nbc_local, bcList_local, PETSC_COPY_VALUES, is_bc, ierr); CHKERRQ(ierr)
 
 ! Deallocate on all proc
-  if (allocated(freeList_local)) deallocate(freeList_local)
-  if (allocated(bcList_local)) deallocate(bcList_local)
-  if (allocated(bcMap)) deallocate(bcMap)
+  deallocate(freeList_local)
+  deallocate(bcList_local)
+  deallocate(bcMap)
+
+  if (writee) then
+    ! Export is_bc
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'IS_bc.txt', viewer, ierr)
+    call ISView(is_bc,viewer,ierr)
+    call PetscViewerDestroy(viewer, ierr)
+
+    ! Export is_free
+    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'IS_free.txt', viewer, ierr)
+    call ISView(is_free,viewer,ierr)
+    call PetscViewerDestroy(viewer, ierr)
+  end if
 ! =================================================================================================
 !
 ! Error handling

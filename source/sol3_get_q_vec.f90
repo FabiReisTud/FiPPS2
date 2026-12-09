@@ -88,7 +88,7 @@ end interface
 !
 ! Initialization
 !
-! call MPI_Comm_rank(PETSC_COMM_WORLD, rank, ierr); CHKERRQ(ierr)
+call MPI_Comm_rank(PETSC_COMM_WORLD, rank, ierr); CHKERRQ(ierr)
 
 ! Allocate q vector with size = number of thermal DOFs (number of nodes for temperature)
 nsize = fesim%num_nodes

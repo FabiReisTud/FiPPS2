@@ -126,7 +126,6 @@ end interface
   call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
 ! Get index sets for free and constrained dofs on ALL RANKS
   if (rank .eq. 0) write(*,*) 'Starting the getting of the dof index set'
-  flush(6)
   call sol3_get_dof_is(fesim,is_free,is_bc)
   if (rank .eq. 0) write(*,*) 'Finished the getting of the dof index set'
 ! Assemble C-Matrix ALL RANKS
@@ -150,16 +149,6 @@ end interface
 ! Write the Matrices and Vectors, if requested
   if (writee) then
     if (rank==0) write(*,*) 'Starting export of thermal matrices and vectors'
-    ! Export is_bc
-    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'IS_bc.txt', viewer, ierr)
-    call ISView(is_bc,viewer,ierr)
-    call PetscViewerDestroy(viewer, ierr)
-
-    ! Export is_free
-    call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'IS_free.txt', viewer, ierr)
-    call ISView(is_free,viewer,ierr)
-    call PetscViewerDestroy(viewer, ierr)
-
     ! Matrices and vectors
     call PetscViewerASCIIOpen(PETSC_COMM_WORLD, 'C.txt', viewer, ierr)
     call MatView(C, viewer, ierr)

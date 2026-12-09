@@ -360,33 +360,6 @@ module thermal_typen
         call MPI_Bcast(state%tref                , 1, MPI_DOUBLE_PRECISION, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
 
         ! ------------------------------------------------------------------
-        ! Temperature field (and its old copy for the iterative solver)
-        ! ------------------------------------------------------------------
-        if (is_thermal) then
-            if (rank .eq. 0) then
-                if (allocated(state%temperature)) then
-                    n = size(state%temperature)
-                else
-                    n = 0
-                end if
-            end if
-            call MPI_Bcast(n, 1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
-            if (rank .ne. 0) then
-                if (allocated(state%temperature))     deallocate(state%temperature)
-                if (allocated(state%temperature_old)) deallocate(state%temperature_old)
-                allocate(state%temperature(n), state%temperature_old(n))
-            end if
-            if (n > 0 .and. rank .eq. 0 .and. .not. allocated(state%temperature_old)) then
-                allocate(state%temperature_old(n))
-                state%temperature_old = state%temperature
-            end if
-            if (n > 0) then
-                call MPI_Bcast(state%temperature    , n, MPI_DOUBLE_PRECISION, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
-                call MPI_Bcast(state%temperature_old, n, MPI_DOUBLE_PRECISION, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
-            end if
-        end if
-
-        ! ------------------------------------------------------------------
         ! Temperature-dependent thermal materials
         ! (nested allocatable curves -> no custom MPI type possible)
         ! ------------------------------------------------------------------

@@ -55,16 +55,18 @@ Vec,intent(in)                      :: Tc,Tf
 IS,intent(in)                       :: is_free,is_bc
 ! Output
 ! Internal
-Vec                                 :: T
+Vec                                 :: T,T_all
+PetscScalar,pointer                 :: T_all_read(:)
+PetscInt                            :: T_all_size
 PetscMPIInt                         :: rank
 PetscErrorCode                      :: ierr
 integer                             :: ii
 PetscViewer                         :: viewer
 PetscInt                            :: size_bc,size_free,size_all
+PetscInt                            :: first_bc, last_bc
+PetscInt                            :: first_free, last_free
 IS                                  :: is_stride_bc, is_stride_free
-VecScatter                          :: scatter_bc, scatter_free
-PetscScalar, pointer                :: vec_array(:)
-double precision,allocatable        :: T_new(:)
+VecScatter                          :: scatter_bc, scatter_free, scatter_all
 character(100)                      :: fname
 double precision                    :: eps
 logical                             :: writee = .true.
@@ -79,62 +81,73 @@ call VecSetSizes(T, PETSC_DECIDE, fesim%num_nodes, ierr); CHKERRQ(ierr)
 call VecSetFromOptions(T, ierr); CHKERRQ(ierr)
 
 ! Get sizes of ISs
-call ISGetLocalSize(is_bc,size_bc,ierr); CHKERRQ(ierr)
-if (size_bc > 0) then
-  call ISCreateStride(PETSC_COMM_WORLD,size_bc  ,0,1,is_stride_bc  ,ierr); CHKERRQ(ierr) ! Create stride ISs, numbered 0,1,2,3,4,5,6,...
-  call VecScatterCreate(Tc,is_stride_bc,T,is_bc,scatter_bc,ierr); CHKERRQ(ierr) ! Create scatter_bc
-  call VecScatterBegin(scatter_bc,Tc,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
-  call   VecScatterEnd(scatter_bc,Tc,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
-  call VecScatterDestroy(scatter_bc,ierr); CHKERRQ(ierr)
-end if
+! Constrained temperatures
+call ISGetLocalSize(is_bc, size_bc, ierr); CHKERRQ(ierr)
+call VecGetOwnershipRange(Tc, first_bc, last_bc, ierr); CHKERRQ(ierr)
+call ISCreateStride(PETSC_COMM_WORLD, size_bc, first_bc, 1,is_stride_bc, ierr); CHKERRQ(ierr)
+call VecScatterCreate(Tc, is_stride_bc, T, is_bc,scatter_bc, ierr); CHKERRQ(ierr)
+call VecScatterBegin(scatter_bc, Tc, T, INSERT_VALUES,SCATTER_FORWARD, ierr); CHKERRQ(ierr)
+call VecScatterEnd(scatter_bc, Tc, T, INSERT_VALUES,SCATTER_FORWARD, ierr); CHKERRQ(ierr)
+call VecScatterDestroy(scatter_bc, ierr); CHKERRQ(ierr)
 
-call ISGetLocalSize(is_free,size_free,ierr); CHKERRQ(ierr)
-if (size_free > 0) then
-  call ISCreateStride(PETSC_COMM_WORLD,size_free,0,1,is_stride_free,ierr); CHKERRQ(ierr)
-  call VecScatterCreate(Tf,is_stride_free,T,is_free,scatter_free,ierr); CHKERRQ(ierr)
-  call VecScatterBegin(scatter_free,Tf,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
-  call   VecScatterEnd(scatter_free,Tf,T,INSERT_VALUES,SCATTER_FORWARD,ierr); CHKERRQ(ierr)
-  call VecScatterDestroy(scatter_free,ierr); CHKERRQ(ierr)
-end if
-!!!!! Write T-field to the thermal state
+! Free temperatures
+call ISGetLocalSize(is_free, size_free, ierr); CHKERRQ(ierr)
+call VecGetOwnershipRange(Tf, first_free, last_free, ierr); CHKERRQ(ierr)
+call ISCreateStride(PETSC_COMM_WORLD, size_free, first_free, 1,is_stride_free, ierr); CHKERRQ(ierr)
+call VecScatterCreate(Tf, is_stride_free, T, is_free,scatter_free, ierr); CHKERRQ(ierr)
+call VecScatterBegin(scatter_free, Tf, T, INSERT_VALUES,SCATTER_FORWARD, ierr); CHKERRQ(ierr)
+call VecScatterEnd(scatter_free, Tf, T, INSERT_VALUES,SCATTER_FORWARD, ierr); CHKERRQ(ierr)
+call VecScatterDestroy(scatter_free, ierr); CHKERRQ(ierr)
 
-! Write the calculated T-Vector to the thermal state
+! Move the temperature to the old temperature in the thermal state
 if (fesim%thermal%iteration==1) then
-    fesim%thermal%temperature_old = fesim%thermal%tref ! On the first iteration, set the old temperature to the reference temperature
+    fesim%thermal%temperature_old = fesim%thermal%tref
 else
     fesim%thermal%temperature_old = fesim%thermal%temperature
 end if
 
+! Gather the T-vector from all ranks on all ranks and write it to their thermal states
+call VecScatterCreateToAll(T, scatter_all, T_all, ierr); CHKERRQ(ierr)
+call VecScatterBegin(scatter_all, T, T_all, INSERT_VALUES,SCATTER_FORWARD, ierr); CHKERRQ(ierr)
+call VecScatterEnd(scatter_all, T, T_all, INSERT_VALUES,SCATTER_FORWARD, ierr); CHKERRQ(ierr)
+call VecScatterDestroy(scatter_all,ierr); CHKERRQ(ierr)
+call VecGetSize(T_all, T_all_size, ierr); CHKERRQ(ierr)
+
+call VecGetArrayF90(T_all,T_all_read,ierr); CHKERRQ(ierr)
+fesim%thermal%temperature(1:fesim%num_nodes) = T_all_read(1:fesim%num_nodes)
+call VecRestoreArrayF90(T_all,T_all_read,ierr); CHKERRQ(ierr)
+call VecDestroy(T_all,ierr); CHKERRQ(ierr)
 !!!!! Check for Convergence
 if (.NOT. fesim%thermal%iterative) then
     fesim%thermal%successful = .TRUE.
-else if (fesim%thermal%iterative .AND. fesim%thermal%iteration>=2) then
-    eps = dot_product(T_new - fesim%thermal%temperature_old,T_new - fesim%thermal%temperature_old)
-    eps = eps / dot_product(fesim%thermal%temperature_old,fesim%thermal%temperature_old)
-    write(*,*) 'Thermal temperature change norm = ',eps
-    write(*,*) '                      Tolerance = ',fesim%thermal%tolerance
+else if (fesim%thermal%iterative .AND. fesim%thermal%iteration>1) then
+    if (rank==0) then ! only run eps-calculation on 0
+      eps = dot_product(fesim%thermal%temperature - fesim%thermal%temperature_old,fesim%thermal%temperature - fesim%thermal%temperature_old)
+      eps = eps / dot_product(fesim%thermal%temperature_old,fesim%thermal%temperature_old)
+      write(*,*) 'Thermal temperature change norm = ',eps
+      write(*,*) '                      Tolerance = ',fesim%thermal%tolerance
+    end if
+    ! Broadcast
+    call MPI_Bcast(eps, 1, MPI_DOUBLE_PRECISION, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     if (eps < fesim%thermal%tolerance) then
-        fesim%thermal%successful = .TRUE.
+      fesim%thermal%successful = .TRUE.
     end if
 elseif (fesim%thermal%iterative .EQ. .FALSE.) then
     fesim%thermal%successful = .TRUE.
 end if
 
 !!!!! Determine the new vectors, apply relaxation
-if (fesim%thermal%successful .EQ. .FALSE. .AND. fesim%thermal%iteration<10) then ! If not converged, apply relaxation
-    fesim%thermal%temperature = fesim%thermal%relaxation * fesim%thermal%temperature_old + (1 - fesim%thermal%relaxation) * T_new
-else ! If converged, dont apply relaxation
-    fesim%thermal%temperature = T_new
+if (fesim%thermal%successful .EQ. .FALSE. .AND. fesim%thermal%iteration>10) then ! If not successful, apply relaxation
+    fesim%thermal%temperature = fesim%thermal%relaxation * fesim%thermal%temperature_old + (1 - fesim%thermal%relaxation) * fesim%thermal%temperature
 end if
 
 !!!!! Output to VTK
-if (writee) then
-    if (rank==0) write(*,*)'!!!!! Write T-field to the thermal state'
+if (writee .and. rank==0) then
     write(fname, '("output_thermal_", I0, ".vtk")') fesim%thermal%iteration
+    write(*,*)'Writing separate output file for thermal simulation ',fname
     call vtkoutprep(fname)               ! VTK-Datei öffnen und vorbereiten
     call vtkoutmesh(fesim)                              ! Write mesh
     ! Write T_new to the VTK
-    call vtkoutpointscalar(T_new, fesim%num_nodes, 'T_new')
     call vtkoutpointscalar(fesim%thermal%temperature, fesim%num_nodes, 'temperature')
     call vtkoutpointscalar(fesim%thermal%temperature_old, fesim%num_nodes, 'temperature_old')
 end if

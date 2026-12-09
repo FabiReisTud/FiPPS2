@@ -284,6 +284,7 @@ end interface
           nn = 1
         end if
         ii = 1
+        allocate(fesim%thermal%temperature(fesim%num_nodes),fesim%thermal%temperature_old(fesim%num_nodes))
         do while(ii<=nn .AND. fesim%thermal%successful .EQ. .FALSE.)
             fesim%thermal%iteration = ii ! Set iteration number in thermal state
             if (rank .eq. 0) write(*,*) '====STARTING THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
