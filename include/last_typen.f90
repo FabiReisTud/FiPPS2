@@ -3,9 +3,9 @@
 !  static analyses as well as linearized stability analyses. It is inherently
 !  coupled to the open-source panel method APAME for providing fluid-structure-
 !  interaction capabilites.
-!    
+!
 !  Copyright (C) 2024 TUD Dresden University of Technology
-! 
+!
 !  This file is part of FiPPS².
 !
 !  FiPPS² is free software: you can redistribute it and/or modify
@@ -35,7 +35,7 @@
 module last_typen
 
   implicit none
-  
+
 type lasten_type
   type (load_type), allocatable         :: loads (:)
   type (force_type), allocatable        :: forces (:)
@@ -181,7 +181,7 @@ type subcase_type
   logical               :: upstress ! Update stresses                    (Logical .TRUE. or .FALSE.)
   logical               :: output   ! Update stresses                    (Logical .TRUE. or .FALSE.)
   logical               :: readApameInput
-  
+
   !Internal
   logical               :: upmats   ! Update matricies                   (Logical .TRUE. or .FALSE.)
   integer               :: aeroloadID  ! Internal ID for aeroload
@@ -199,15 +199,15 @@ contains
 !
 !> @details
 !
-!> @author 
+!> @author
 !
 ! =================================================================================================
 
   subroutine bcast_lasten(lasten)
-    
+
 #include "petsc/finclude/petscsys.h"
     use petscsys
-    
+
     implicit none
 
     PetscMPIInt     :: rank
@@ -215,17 +215,18 @@ contains
     type(lasten_type) :: lasten
     INTEGER         :: ii
     INTEGER         :: numsub
-    
+    integer         :: ntemp
+
 #if !defined (PETSC_HAVE_MPIUNI)
-    
+
     call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
-    
+
     if (rank .eq. 0) numsub = size(lasten%subcases,1)
     call MPI_Bcast (numsub, 1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     if (rank .ne. 0) allocate(lasten%subcases(numsub))
-      
+
     do ii = 1,numsub
-    
+
         call MPI_Bcast (lasten%subcases(ii)%scid,          1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
         call MPI_Bcast (lasten%subcases(ii)%spcaddid,      1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
         call MPI_Bcast (lasten%subcases(ii)%loadid,        1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
@@ -235,19 +236,37 @@ contains
         call MPI_Bcast (lasten%subcases(ii)%upstress,      1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
         call MPI_Bcast (lasten%subcases(ii)%output,        1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
         call MPI_Bcast (lasten%subcases(ii)%upmats,        1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
-    
+
     end do
-    
+    ! Broadcast temperature size to all ranks
+    if (rank == 0) then
+      ntemp = 0
+      if (allocated(lasten%nodetemps)) then
+        ntemp = size(lasten%nodetemps)
+      end if
+    end if
+    call MPI_Bcast(ntemp, 1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr)
+    ! Allocate on all ranks
+    if (rank /= 0) then
+      if (allocated(lasten%nodetemps)) deallocate(lasten%nodetemps)
+      allocate(lasten%nodetemps(ntemp))
+    end if
+    ! Broadcast nodetempts to all ranks
+    do ii = 1, ntemp
+      call MPI_Bcast(lasten%nodetemps(ii)%lid, 1, MPI_INTEGER,0, PETSC_COMM_WORLD, ierr);CHKERRQ(ierr)
+      call MPI_Bcast(lasten%nodetemps(ii)%nid, 1, MPI_INTEGER,0, PETSC_COMM_WORLD, ierr);CHKERRQ(ierr)
+      call MPI_Bcast(lasten%nodetemps(ii)%temp, 1, MPI_DOUBLE_PRECISION,0, PETSC_COMM_WORLD, ierr);CHKERRQ(ierr)
+    end do
 #endif
-    
+
   end subroutine bcast_lasten
-  
+
   subroutine free_mem_lasten(lasten)
-  
+
     implicit none
-    
+
     type(lasten_type) :: lasten
-    
+
     if (allocated(lasten%loads)         .eq. .true.) deallocate(lasten%loads)
     if (allocated(lasten%forces)        .eq. .true.) deallocate(lasten%forces)
     if (allocated(lasten%moments)       .eq. .true.) deallocate(lasten%moments)
@@ -261,7 +280,7 @@ contains
     if (allocated(lasten%quad8temps)    .eq. .true.) deallocate(lasten%quad8temps)
     if (allocated(lasten%lsolid20temps) .eq. .true.) deallocate(lasten%lsolid20temps)
     if (allocated(lasten%subcases)      .eq. .true.) deallocate(lasten%subcases)
-  
+
   end subroutine free_mem_lasten
-  
+
 end module last_typen

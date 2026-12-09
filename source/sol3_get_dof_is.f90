@@ -58,7 +58,7 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
 ! Internal other
   integer                         :: ii,ii_free,ii_bc,jj,jj_bc,jj_free
   integer                         :: err_code=0,rank
-  logical                         :: writee=.true.
+  logical                         :: writee=.false.
 ! =================================================================================================
 !
 ! Initialisation
@@ -98,7 +98,6 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
       end if
     end if
   end do
-
   ! Create the IndexSets
   call ISCreateGeneral(PETSC_COMM_WORLD, nfree_local, freeList_local, PETSC_COPY_VALUES, is_free, ierr); CHKERRQ(ierr)
   call ISCreateGeneral(PETSC_COMM_WORLD, nbc_local, bcList_local, PETSC_COPY_VALUES, is_bc, ierr); CHKERRQ(ierr)

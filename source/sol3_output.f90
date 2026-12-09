@@ -69,7 +69,7 @@ IS                                  :: is_stride_bc, is_stride_free
 VecScatter                          :: scatter_bc, scatter_free, scatter_all
 character(100)                      :: fname
 double precision                    :: eps
-logical                             :: writee = .true.
+logical                             :: writee = .false.
 !
 ! =================================================================================================
 !

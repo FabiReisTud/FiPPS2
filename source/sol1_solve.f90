@@ -65,7 +65,7 @@ use fesimulation_typen
   KSP                                   :: ksp
   PetscErrorCode                        :: ierr
   PC                                    :: prec
-  PetscMPIInt                           :: iterative_threshold = 5e5 !^= 4gb of ram
+  PetscMPIInt                           :: iterative_threshold = 3e5 !^= 4gb of ram
 
   integer                               :: err_code=0
 !
