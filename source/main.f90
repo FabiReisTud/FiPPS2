@@ -105,6 +105,15 @@ interface
         double precision, dimension(:), allocatable, intent(in) :: Ftot
         PetscMPIInt, intent(in)                                 :: rank
     end subroutine sol1_reaction_forces
+
+
+    subroutine sol3_get_dof_is(fesim,is_free,is_bc)
+      use fesimulation_typen
+      use petscis
+      implicit none
+      type(fe_simulation), intent(in) :: fesim
+      IS, intent(out)                 :: is_free, is_bc
+    end subroutine sol3_get_dof_is
 end interface
 
 !
@@ -288,6 +297,12 @@ end interface
         do while(ii<=nn .AND. fesim%thermal%successful .EQ. .FALSE.)
             fesim%thermal%iteration = ii ! Set iteration number in thermal state
             if (rank .eq. 0) write(*,*) '====STARTING THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
+            ! Get index sets for free and constrained dofs on ALL RANKS on the first iteration
+            if (fesim%thermal%iteration==1) then
+              if (rank .eq. 0) write(*,*) 'Starting the getting of the dof index set'
+              call sol3_get_dof_is(fesim,is_free,is_bc)
+              if (rank .eq. 0) write(*,*) 'Finished the getting of the dof index set'
+            end if
             ! Assemble matrices
             if (rank .eq. 0) write(*,*) 'Starting sol3_assemble'
             call sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
@@ -311,12 +326,14 @@ end interface
             call MatDestroy(Ccf,ierr); CHKERRA(ierr)
             call MatDestroy(Ccc,ierr); CHKERRA(ierr)
             call MatDestroy(C,ierr); CHKERRA(ierr)
-            call ISDestroy(is_free,ierr); CHKERRA(ierr)
-            call ISDestroy(is_bc,ierr); CHKERRA(ierr)
 
             ii = ii + 1
             if (rank .eq. 0) write(*,*) '====FINISHED THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
         end do
+        ! Since IndexSets are only created on iteration 1, destroy only after solve has been finished
+        call ISDestroy(is_free,ierr); CHKERRA(ierr)
+        call ISDestroy(is_bc,ierr); CHKERRA(ierr)
+
         if (fesim%thermal%successful .EQ. .FALSE.) then
             if (rank .eq. 0) write(*,*) '====THERMAL SIMULATION DID NOT CONVERGE===='
         end if

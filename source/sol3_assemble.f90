@@ -60,10 +60,10 @@ subroutine sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
 !
 ! Input
   type(fe_simulation),intent(inout) :: fesim
+  IS, intent(in)                   :: is_free, is_bc
 ! Output
   Mat, intent(out)                  :: C,Cff, Cfc, Ccf, Ccc
   Vec, intent(out)                  :: Tf,Tc,Q,Qf,Qc
-  IS, intent(out)                   :: is_free, is_bc
 ! Internal Vectors/Matrices
   Mat                               :: PermutMat
   PetscErrorCode                    :: ierr
@@ -83,15 +83,6 @@ subroutine sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
 !
 ! Interfaces
 interface
-
-  subroutine sol3_get_dof_is(fesim,is_free,is_bc)
-    use fesimulation_typen
-    use petscis
-    implicit none
-    type(fe_simulation), intent(in) :: fesim
-    IS, intent(out)                 :: is_free, is_bc
-  end subroutine sol3_get_dof_is
-
   subroutine sol3_get_c_mat(fesim,C)
     use fesimulation_typen
     use petscmat
@@ -108,7 +99,7 @@ interface
       type(fe_simulation), intent(in)   :: fesim
       Mat,intent(inout)                 :: C
       Vec,intent(out)                   :: q,qf,qc
-      IS                                :: is_free,is_bc
+      IS,intent(in)                     :: is_free,is_bc
   end subroutine
 
   subroutine sol3_get_t_vec(fesim,Tf,Tc,is_free,is_bc)
@@ -117,17 +108,14 @@ interface
       use fesimulation_typen
       type(fe_simulation), intent(inout):: fesim
       Vec,intent(out)                   :: Tf,Tc
-      IS,intent(inout)                  :: is_free,is_bc
+      IS,intent(in)                     :: is_free,is_bc
   end subroutine
 end interface
 ! =================================================================================================
 !
 ! Calculation
   call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
-! Get index sets for free and constrained dofs on ALL RANKS
-  if (rank .eq. 0) write(*,*) 'Starting the getting of the dof index set'
-  call sol3_get_dof_is(fesim,is_free,is_bc)
-  if (rank .eq. 0) write(*,*) 'Finished the getting of the dof index set'
+
 ! Assemble C-Matrix ALL RANKS
   if (rank .eq. 0) write(*,*) 'Starting the assembly of the global conduction matrix'
   call sol3_get_c_mat(fesim,C)
