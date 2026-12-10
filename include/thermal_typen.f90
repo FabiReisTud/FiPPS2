@@ -238,27 +238,27 @@ module thermal_typen
         CALL MPI_GET_ADDRESS(conv%nid4, address(4), ierror)
 
         array_of_types (5) = MPI_INTEGER
-        array_of_blockl(5) = 5
+        array_of_blockl(5) = 1
         CALL MPI_GET_ADDRESS(conv%nid5, address(5), ierror)
 
         array_of_types (6) = MPI_INTEGER
-        array_of_blockl(6) = 6
+        array_of_blockl(6) = 1
         CALL MPI_GET_ADDRESS(conv%nid6, address(6), ierror)
 
         array_of_types (7) = MPI_INTEGER
-        array_of_blockl(7) = 7
+        array_of_blockl(7) = 1
         CALL MPI_GET_ADDRESS(conv%nid7, address(7), ierror)
 
         array_of_types (8) = MPI_INTEGER
-        array_of_blockl(8) = 8
+        array_of_blockl(8) = 1
         CALL MPI_GET_ADDRESS(conv%nid8, address(8), ierror)
 
         array_of_types (9) = MPI_DOUBLE_PRECISION
-        array_of_blockl(9) = 9
+        array_of_blockl(9) = 1
         CALL MPI_GET_ADDRESS(conv%h, address(9), ierror)
 
         array_of_types (10) = MPI_DOUBLE_PRECISION
-        array_of_blockl(10) = 10
+        array_of_blockl(10) = 1
         CALL MPI_GET_ADDRESS(conv%T_amb, address(10), ierror)
 
         array_of_disp(1) = 0
@@ -294,23 +294,23 @@ module thermal_typen
         CALL MPI_GET_ADDRESS(conv%nid4, address(4), ierror)
 
         array_of_types (5) = MPI_INTEGER
-        array_of_blockl(5) = 5
+        array_of_blockl(5) = 1
         CALL MPI_GET_ADDRESS(conv%nid5, address(5), ierror)
 
         array_of_types (6) = MPI_INTEGER
-        array_of_blockl(6) = 6
+        array_of_blockl(6) = 1
         CALL MPI_GET_ADDRESS(conv%nid6, address(6), ierror)
 
         array_of_types (7) = MPI_INTEGER
-        array_of_blockl(7) = 7
+        array_of_blockl(7) = 1
         CALL MPI_GET_ADDRESS(conv%nid7, address(7), ierror)
 
         array_of_types (8) = MPI_INTEGER
-        array_of_blockl(8) = 8
+        array_of_blockl(8) = 1
         CALL MPI_GET_ADDRESS(conv%nid8, address(8), ierror)
 
         array_of_types (9) = MPI_DOUBLE_PRECISION
-        array_of_blockl(9) = 9
+        array_of_blockl(9) = 1
         CALL MPI_GET_ADDRESS(flux%q, address(9), ierror)
 
         array_of_disp(1) = 0

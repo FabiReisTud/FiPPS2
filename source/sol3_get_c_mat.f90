@@ -137,6 +137,7 @@ PetscInt                            :: nlocal, nremote,rstart, rend, cstart, cen
 double precision                    :: mat_info(MAT_INFO_SIZE)
 
 logical,allocatable                 :: s_id_seen(:) ! keeps track of whether an s_id has already had its m_ids added to its d_nnz-entry
+logical                             :: t_found, k_found
 
 PetscMPIInt                         :: rank
 PetscErrorCode                      :: ierr
@@ -193,16 +194,36 @@ do jj = 1,size(fesim%elemente%lsolid20s,1)
     if (mpi_lsolid20_proc_dist(jj) .NE. rank) cycle
     lsolid20Num = fesim%elemente%lsolid20s(jj)%eid
     pid = fesim%elemente%lsolid20s(jj)%pid ! PropertyID des Elements
+    tmidid = 0
+    do ii=1,size(fesim%thermal%propthermals)
+      if (fesim%thermal%propthermals(ii)%propid==pid) then
+        tmidid = fesim%thermal%propthermals(ii)%tmidid
+        exit
+      end if
+    end do
     tmidid = fesim%thermal%propthermals(pid)%tmidid ! ID des Thermischen Materials initialisieren
     if (tmidid .EQ. 0) then
-       write(*,*) 'for lsolid20 number:                  ', lsolid20Num
-       write(*,*) 'element number:                       ', elemNum
-       write(*,*) 'the thermal material could not be found'
+       write(*,*) 'for quad8 number:                  ', quad8Num
+       write(*,*) 'could not find property number:    ',pid
        err_code = 2
        goto 9999
     end if
 
-    k = fesim%thermal%materials_td(tmidid)%k! Wärmeleitkoeffizientenkurve holen
+    k_found = .false.
+    do ii=1,size(fesim%thermal%materials_td)
+      if (fesim%thermal%materials_td(ii)%mid==tmidid) then
+        k = fesim%thermal%materials_td(ii)%k
+        k_found = .true.
+        exit
+      end if
+    end do
+    if (.not. k_found) then
+      write(*,*) 'for quad8 number:                     ', quad8Num
+      write(*,*) 'property number:                      ',pid
+      write(*,*) 'could not find any thermal mat w nr.: ',tmidid
+      err_code = 2
+      goto 9999
+    end if
 
     ! Get node_ids and node_coords
     do ii=1,20
@@ -226,17 +247,75 @@ do jj = 1,size(fesim%elemente%quad8s,1)
     if (mpi_quad8_proc_dist(jj) .NE. rank) cycle
     quad8Num = fesim%elemente%quad8s(jj)%eid
     pid = fesim%elemente%quad8s(jj)%pid ! PropertyID des Elements
+    tmidid = 0
+    do ii=1,size(fesim%thermal%propthermals)
+      if (fesim%thermal%propthermals(ii)%propid==pid) then
+        tmidid = fesim%thermal%propthermals(ii)%tmidid
+        exit
+      end if
+    end do
     tmidid = fesim%thermal%propthermals(pid)%tmidid ! ID des Thermischen Materials initialisieren
     if (tmidid .EQ. 0) then
-       write(*,*) 'for lsolid20 number:                  ', lsolid20Num
-       write(*,*) 'element number:                       ', elemNum
-       write(*,*) 'the thermal material could not be found'
+       write(*,*) 'for quad8 number:                  ', quad8Num
+       write(*,*) 'could not find property number:    ',pid
        err_code = 2
        goto 9999
     end if
 
-    k = fesim%thermal%materials_td(tmidid)%k! Wärmeleitkoeffizientenkurve holen
-    t = fesim%eigenschaften%pshells(pid)%mt
+    k_found = .false.
+    do ii=1,size(fesim%thermal%materials_td)
+      if (fesim%thermal%materials_td(ii)%mid==tmidid) then
+        k = fesim%thermal%materials_td(ii)%k
+        k_found = .true.
+        exit
+      end if
+    end do
+    if (.not. k_found) then
+      write(*,*) 'for quad8 number:                     ', quad8Num
+      write(*,*) 'property number:                      ',pid
+      write(*,*) 'could not find any thermal mat w nr.: ',tmidid
+      err_code = 2
+      goto 9999
+    end if
+
+    ! Determine the thickness
+    t = 0.d0
+    t_found = .false.
+    ! Check first, if index of property == pid, this would be the case if only pshells were defined
+    if (fesim%eigenschaften%pshells(pid)%pid == pid) then
+      t = fesim%eigenschaften%pshells(pid)%mt
+      t_found = .true.
+    end if
+    ! If pshells(pid)%pid /= pid, check all pshells
+    if (.not. t_found) then
+      do ii=1,size(fesim%eigenschaften%pshells)
+        if (fesim%eigenschaften%pshells(ii)%pid==pid) then
+          t = fesim%eigenschaften%pshells(ii)%mt
+          t_found = .true.
+          exit
+        end if
+      end do
+    end if
+    ! Next, check all pcomps
+    if (.not. t_found) then
+      do ii=1,size(fesim%eigenschaften%pcomps)
+        if (fesim%eigenschaften%pcomps(ii)%pid==pid) then
+          t = fesim%eigenschaften%pcomps(ii)%tth
+          write(*,*) 'fesim%eigenschaften%pcomps(ii)%pid==pid'
+          t_found = .true.
+          exit
+        end if
+      end do
+    end if
+    ! error handling
+    if (.not. t_found) then
+       write(*,*) 'for quad8 number:                  ', quad8Num
+       write(*,*) 'with property number:              ',pid
+       write(*,*) 'the the shell thickness could not be found'
+       err_code = 2
+       goto 9999
+    end if
+
 
     ! Get node_ids and node_coords
     do ii=1,8
@@ -261,16 +340,35 @@ do jj=1,size(fesim%elemente%beam2s,1)
     if (mpi_beam2_proc_dist(jj) .NE. rank) cycle
     beam2Num = fesim%elemente%beam2s(jj)%eid
     pid = fesim%elemente%beam2s(jj)%pid ! PropertyID des Elements
-    tmidid = fesim%thermal%propthermals(pid)%tmidid ! ID des Thermischen Materials initialisieren
+    tmidid = 0
+    do ii=1,size(fesim%thermal%propthermals)
+      if (fesim%thermal%propthermals(ii)%propid==pid) then
+        tmidid = fesim%thermal%propthermals(ii)%tmidid
+        exit
+      end if
+    end do
     if (tmidid .EQ. 0) then
-       write(*,*) 'for lsolid20 number:                  ', lsolid20Num
-       write(*,*) 'element number:                       ', elemNum
-       write(*,*) 'the thermal material could not be found'
+       write(*,*) 'for quad8 number:                  ', quad8Num
+       write(*,*) 'could not find property number:    ',pid
        err_code = 2
        goto 9999
     end if
 
-    k = fesim%thermal%materials_td(tmidid)%k! Wärmeleitkoeffizientenkurve holen
+    k_found = .false.
+    do ii=1,size(fesim%thermal%materials_td)
+      if (fesim%thermal%materials_td(ii)%mid==tmidid) then
+        k = fesim%thermal%materials_td(ii)%k
+        k_found = .true.
+        exit
+      end if
+    end do
+    if (.not. k_found) then
+      write(*,*) 'for quad8 number:                     ', quad8Num
+      write(*,*) 'property number:                      ',pid
+      write(*,*) 'could not find any thermal mat w nr.: ',tmidid
+      err_code = 2
+      goto 9999
+    end if
 
     ! Get node_ids and node_coords
     do ii=1,2
