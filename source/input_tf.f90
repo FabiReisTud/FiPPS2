@@ -81,6 +81,7 @@ integer                 :: count_fibre, count_maxstrain, count_cuntze
 integer                 :: count_maxstrain3d, count_tsaiwu3d
 character(400)          :: line_long
 character(10)           :: failureType
+logical                 :: found_mat_td
 !
 ! =================================================================================================
 !
@@ -1952,6 +1953,7 @@ if (fesim%is_thermal_mat_td) then
         end if
 
         ! read values: 3 lines per material,
+        found_mat_td = .false.
         nn = rowcount/3
         allocate(fesim%thermal%materials_td(1:nn))
         do ii=1,nn
@@ -1976,6 +1978,7 @@ if (fesim%is_thermal_mat_td) then
             end if
 
             mm = len_trim(line_long)/23
+            if (mm>1) found_mat_td = .true.
             allocate(fesim%thermal%materials_td(ii)%k%T(mm))
             fesim%thermal%materials_td(ii)%k%n = mm
             do ll=1,mm
@@ -2071,7 +2074,18 @@ if (fesim%is_thermal_mat_td) then
                 end if
             end do
         end do
-
+        ! ---------------- Set iterative flag --------
+        if (.not. found_mat_td .and. fesim%thermal%iterative) then
+          write(*,*) 'Warning: The thermal-iterative-flag has been set to true in the keyword.'
+          write(*,*) 'Warning: But no thermal material has been defined with temperature dependent thermal conductivity.'
+          write(*,*) 'Warning: This does not make sense, therefore the flag will be set to false.'
+          fesim%thermal%iterative = .false.
+        else if (found_mat_td .and. .not. fesim%thermal%iterative) then
+          write(*,*) 'Warning: The thermal-iterative-flag has been set to false in the keyword.'
+          write(*,*) 'Warning: But a thermal material has been defined with temperature dependent thermal conductivity.'
+          write(*,*) 'Warning: This does not make sense, therefore the flag will be set to true.'
+          fesim%thermal%iterative = .true.
+        end if
     else
         write (*,*) 'Error opening file ', fname
         err_code=1

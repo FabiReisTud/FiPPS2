@@ -4,7 +4,7 @@
 	<Project>
 		<Option title="FiPPS2-codeblocks" />
 		<Option makefile_is_custom="1" />
-		<Option execution_dir="/btmpl/git-projects/fipps2-m-mauersberger" />
+		<Option execution_dir="../../FiPPS2" />
 		<Option pch_mode="2" />
 		<Option compiler="intelfortran" />
 		<Build>
@@ -324,6 +324,7 @@
 		<Unit filename="../include/residual_typen.f90">
 			<Option target="default" />
 		</Unit>
+		<Unit filename="../include/thermal_typen.f90" />
 		<Unit filename="../include/vec_func.f90">
 			<Option target="default" />
 		</Unit>
@@ -729,6 +730,16 @@
 		<Unit filename="../source/sol2_solve_condensed_problem.f90">
 			<Option target="default" />
 		</Unit>
+		<Unit filename="../source/sol3_assemble.f90" />
+		<Unit filename="../source/sol3_get_c_mat.f90" />
+		<Unit filename="../source/sol3_get_dof_is.f90" />
+		<Unit filename="../source/sol3_get_q_vec.f90" />
+		<Unit filename="../source/sol3_get_t_vec.f90" />
+		<Unit filename="../source/sol3_output.f90" />
+		<Unit filename="../source/sol3_solve.f90" />
+		<Unit filename="../source/sol3_tbeam2_cond.f90" />
+		<Unit filename="../source/sol3_tshell8_cond.f90" />
+		<Unit filename="../source/sol3_tsolid20_cond.f90" />
 		<Unit filename="../source/spc1_mod_dof.f90">
 			<Option target="default" />
 		</Unit>

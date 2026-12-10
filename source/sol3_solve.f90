@@ -62,7 +62,7 @@ PetscErrorCode                      :: ierr
 PetscMPIInt                         :: rank
 PetscReal                           :: tol=1e-5
 PetscViewer                         :: viewer
-logical                             :: writee=.true.
+logical                             :: writee=.false.
 Vec                                 :: residual
 PetscReal                           :: rnorm,rhsnorm
 !

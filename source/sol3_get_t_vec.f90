@@ -38,9 +38,10 @@ use petscis
 
 implicit none
 
+! Input
+IS,intent(in)                       :: is_free,is_bc
 ! Input + Output
 type(fe_simulation), intent(inout)  :: fesim
-IS,intent(inout)                    :: is_free,is_bc
 ! Output
 Vec, intent(out)                :: Tf, Tc
 ! Internal

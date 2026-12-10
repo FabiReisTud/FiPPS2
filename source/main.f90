@@ -294,15 +294,15 @@ end interface
         end if
         ii = 1
         allocate(fesim%thermal%temperature(fesim%num_nodes),fesim%thermal%temperature_old(fesim%num_nodes))
+        ! Starting
+        ! Get index sets for free and constrained dofs on ALL RANKS on the first iteration
+        if (rank .eq. 0) write(*,*) '====STARTING THERMAL SIMULATION===='
+        if (rank .eq. 0) write(*,*) 'Starting the getting of the dof index set'
+        call sol3_get_dof_is(fesim,is_free,is_bc)
+        if (rank .eq. 0) write(*,*) 'Finished the getting of the dof index set'
         do while(ii<=nn .AND. fesim%thermal%successful .EQ. .FALSE.)
             fesim%thermal%iteration = ii ! Set iteration number in thermal state
             if (rank .eq. 0) write(*,*) '====STARTING THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
-            ! Get index sets for free and constrained dofs on ALL RANKS on the first iteration
-            if (fesim%thermal%iteration==1) then
-              if (rank .eq. 0) write(*,*) 'Starting the getting of the dof index set'
-              call sol3_get_dof_is(fesim,is_free,is_bc)
-              if (rank .eq. 0) write(*,*) 'Finished the getting of the dof index set'
-            end if
             ! Assemble matrices
             if (rank .eq. 0) write(*,*) 'Starting sol3_assemble'
             call sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
@@ -318,14 +318,14 @@ end interface
             ! Destroy thermal matrices, Vectors and IndexSets
             call VecDestroy(Tf,ierr); CHKERRA(ierr)
             call VecDestroy(Tc,ierr); CHKERRA(ierr)
-            call VecDestroy(Qf,ierr); CHKERRA(ierr)
-            call VecDestroy(Qc,ierr); CHKERRA(ierr)
-            call VecDestroy(Q,ierr); CHKERRA(ierr)
             call MatDestroy(Cff,ierr); CHKERRA(ierr)
             call MatDestroy(Cfc,ierr); CHKERRA(ierr)
             call MatDestroy(Ccf,ierr); CHKERRA(ierr)
             call MatDestroy(Ccc,ierr); CHKERRA(ierr)
             call MatDestroy(C,ierr); CHKERRA(ierr)
+            call VecDestroy(Qf,ierr); CHKERRA(ierr)
+            call VecDestroy(Qc,ierr); CHKERRA(ierr)
+            call VecDestroy(Q,ierr); CHKERRA(ierr)
 
             ii = ii + 1
             if (rank .eq. 0) write(*,*) '====FINISHED THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
