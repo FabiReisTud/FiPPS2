@@ -5,14 +5,14 @@ PROG = XfoilWrapper
 
 LIBRARY  = xfoilwrapper.a
 
-SRC_PATH = ./src/
-OBJ_PATH = ./obj/
-INC_PATH = -I ./include
-MOD_PATH = ./mod/
+SRC_PATH = ./src
+OBJ_PATH = ./obj
+INC_PATH = ./include
+MOD_PATH = ./mod
 
-VPATH = $(SRC_PATH) $(OBJ_PATH) $(INC_PATH)
+#VPATH = $(SRC_PATH) $(OBJ_PATH) $(INC_PATH)
 
-OBJS  = xfw_konst_var.o \
+OBJECTS  = xfw_konst_var.o \
         xfw_netz_variablen.o \
         xfw_functions.o \
         xfw_read_input.o \
@@ -23,17 +23,26 @@ OBJS  = xfw_konst_var.o \
         xfw_ma_crit.o \
         xfoilwrapper_main.o
 
-OBJ = $(patsubst %,$(OBJ_PATH)%,$(OBJS))
+OBJECTS_ABS = $(patsubst %,$(OBJ_PATH)/%,$(OBJECTS))
 
-MAIN = $(patsubst %,$(OBJ_PATH)%,$(MAINS))
+
+.PHONY: mkobj default debug
+
+default : FCFLAGS = $(FC_DEF_FLAGS)
+debug : FCFLAGS = $(FC_DBG_FLAGS)
+default debug : mkobj all
+
+mkobj:
+	mkdir -p $(OBJ_PATH)
+	mkdir -p $(MOD_PATH)
 
 all: $(LIBRARY)
 
-$(OBJ_PATH)%.o: $(SRC_PATH)%.f90
-	$(FC) $(FC_FLAGS) -c $< $(INC_PATH) -o $@
+$(OBJ_PATH)/%.o: $(SRC_PATH)/%.f90
+	$(FC) $(FCFLAGS) -c $< -module $(MOD_PATH) -I$(INC_PATH) -o $@
 
-$(LIBRARY): $(OBJ)
+$(LIBRARY): $(OBJECTS_ABS)
 	$(AR) $(AR_FLAGS) $(LIBRARY) $^
 
 clean::
-	$(RM) -rfv $(LIBRARY) $(OBJ) $(MAIN) $(MOD_PATH)*.mod
+	$(RM) -rfv $(LIBRARY) $(OBJ_PATH) $(MOD_PATH)

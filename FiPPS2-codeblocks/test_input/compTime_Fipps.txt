@@ -1,0 +1,2 @@
+  FiPPS - Computation time [s]     Solver time [s]      Eigsolver time [s]       Init time [s]      Create Stiffness matrix time [s]      Create loadvector time [s]
+  0.2910000000E-01                 0.6200000000E-02     0.0000000000E+00         0.7600000000E-02   0.6500000000E-02                      0.2700000000E-02
