@@ -60,9 +60,9 @@ subroutine sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
 !
 ! Input
   type(fe_simulation),intent(inout) :: fesim
-  IS, intent(in)                   :: is_free, is_bc
+  IS, intent(in)                    :: is_free, is_bc
 ! Output
-  Mat, intent(out)                  :: C,Cff, Cfc, Ccf, Ccc
+  Mat, intent(inout)                :: C,Cff, Cfc, Ccf, Ccc
   Vec, intent(out)                  :: Tf,Tc,Q,Qf,Qc
 ! Internal Vectors/Matrices
   Mat                               :: PermutMat
@@ -89,7 +89,7 @@ interface
     use petscmat
     implicit none
     type(fe_simulation), intent(in) :: fesim
-    Mat,intent(out)                 :: C
+    Mat,intent(inout)                 :: C
   end subroutine sol3_get_c_mat
 
   subroutine sol3_get_q_vec(fesim,C,q,qf,qc,is_free,is_bc)

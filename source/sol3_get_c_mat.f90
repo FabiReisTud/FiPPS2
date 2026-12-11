@@ -131,7 +131,7 @@ type(fe_simulation), intent(in)         :: fesim
 !
 ! Output
 !
-Mat,intent(out)                 :: C !< C
+Mat,intent(inout)                 :: C !< C
 !
 ! Input + Output
 !
@@ -179,25 +179,25 @@ self_mpc_pen=0.d0
 ! Calculation
 !
 call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
-
-! == ndof
-nnodes_global = size(fesim%knoten%nodes)
-
-! Allocate preallocation arrays for LOCAL rows only
-nlocal = count(mpi_node_proc_dist == rank) ! number of local nodes is set according to the mpi_node_proc_map
-
-! Create preallocator
-call write_preallocator(fesim,preall)
-
-! Create global conductivity matrix C
-call MatCreate(PETSC_COMM_WORLD,C,ierr); CHKERRQ(ierr)
-call MatSetType(C,MATMPIAIJ,ierr); CHKERRQ(ierr)
-call MatSetSizes(C,nlocal,nlocal,nnodes_global,nnodes_global,ierr); CHKERRQ(ierr)
-call MatPreallocatorPreallocate(preall, PETSC_TRUE, C, ierr); CHKERRQ(ierr)
-call MatDestroy(preall,ierr); CHKERRQ(ierr)
-call MatSetOption(C, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_TRUE, ierr); CHKERRQ(ierr)  ! Throw an error, if a MalAllocation occurs (shouldnt happen)
-call MatSetOption(C, MAT_NO_OFF_PROC_ENTRIES, PETSC_FALSE, ierr); CHKERRQ(ierr)          ! Throw an error if values are inserted into C at another rank
-
+! Create the C-Matrix. This and the destroy are only run once to save time on repetitive (de)allocation
+if (fesim%thermal%iteration==1) then
+  ! == ndof
+  nnodes_global = size(fesim%knoten%nodes)
+  ! Allocate preallocation arrays for LOCAL rows only
+  nlocal = count(mpi_node_proc_dist == rank) ! number of local nodes is set according to the mpi_node_proc_map
+  ! Create preallocator
+  call write_preallocator(fesim,preall)
+  ! Create global conductivity matrix C
+  call MatCreate(PETSC_COMM_WORLD,C,ierr); CHKERRQ(ierr)
+  call MatSetType(C,MATMPIAIJ,ierr); CHKERRQ(ierr)
+  call MatSetSizes(C,nlocal,nlocal,nnodes_global,nnodes_global,ierr); CHKERRQ(ierr)
+  call MatPreallocatorPreallocate(preall, PETSC_TRUE, C, ierr); CHKERRQ(ierr)
+  call MatDestroy(preall,ierr); CHKERRQ(ierr)
+  call MatSetOption(C, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_TRUE, ierr); CHKERRQ(ierr)  ! Throw an error, if a MalAllocation occurs (shouldnt happen)
+  call MatSetOption(C, MAT_NO_OFF_PROC_ENTRIES, PETSC_FALSE, ierr); CHKERRQ(ierr)          ! Throw an error if values are inserted into C at another rank
+else
+  call MatZeroEntries(C,ierr); CHKERRQ(ierr)
+end if
 ! Iter through all the elements
 ! Solid20s
 allocate(node_ids(20),node_coords(20,3),c_elem(20,20))

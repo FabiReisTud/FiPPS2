@@ -320,21 +320,22 @@ end interface
             call sol3_output(fesim,Tf,Tc,is_free,is_bc)
             if (rank==0) call cpu_time(t1)
             if (rank .eq. 0) write(*,*) 'Finished thermal output in      ',t1-t0,' seconds'
-            ! Destroy thermal matrices, Vectors and IndexSets
-            call VecDestroy(Tf,ierr); CHKERRA(ierr)
-            call VecDestroy(Tc,ierr); CHKERRA(ierr)
-            call MatDestroy(Cff,ierr); CHKERRA(ierr)
-            call MatDestroy(Cfc,ierr); CHKERRA(ierr)
-            call MatDestroy(Ccf,ierr); CHKERRA(ierr)
-            call MatDestroy(Ccc,ierr); CHKERRA(ierr)
-            call MatDestroy(C,ierr); CHKERRA(ierr)
-            call VecDestroy(Qf,ierr); CHKERRA(ierr)
-            call VecDestroy(Qc,ierr); CHKERRA(ierr)
-            call VecDestroy(Q,ierr); CHKERRA(ierr)
+
 
             ii = ii + 1
             if (rank .eq. 0) write(*,*) '====FINISHED THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
         end do
+        ! Destroy thermal matrices, Vectors and IndexSets
+        call VecDestroy(Tf,ierr); CHKERRA(ierr)
+        call VecDestroy(Tc,ierr); CHKERRA(ierr)
+        call VecDestroy(Qf,ierr); CHKERRA(ierr)
+        call VecDestroy(Qc,ierr); CHKERRA(ierr)
+        call VecDestroy(Q,ierr); CHKERRA(ierr)
+        call MatDestroy(Cff,ierr); CHKERRA(ierr)
+        call MatDestroy(Cfc,ierr); CHKERRA(ierr)
+        call MatDestroy(Ccf,ierr); CHKERRA(ierr)
+        call MatDestroy(Ccc,ierr); CHKERRA(ierr)
+        call MatDestroy(C,ierr); CHKERRA(ierr)
         ! Since IndexSets are only created on iteration 1, destroy only after solve has been finished
         call ISDestroy(is_free,ierr); CHKERRA(ierr)
         call ISDestroy(is_bc,ierr); CHKERRA(ierr)
