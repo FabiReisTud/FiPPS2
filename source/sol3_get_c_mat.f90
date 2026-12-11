@@ -38,6 +38,7 @@ subroutine sol3_get_c_mat(fesim,C)
 !
 use fesimulation_typen
 use globale_variablen
+use integration_schemes
 !
 ! =================================================================================================
 !
@@ -56,31 +57,33 @@ implicit none
 !
 ! Interfaces
 interface
-  subroutine sol3_tsolid20_cond(fesim, node_coords, node_ids, lsolid20Num, elemNum, k, C_elem)
+  subroutine sol3_tsolid20_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,lsolid20Num,elemNum,k,c_elem)
     use integration_schemes
     use fesimulation_typen
     implicit none
     type(fe_simulation), intent(in)      :: fesim
     double precision, intent(in)         :: node_coords(20,3)
-    integer, intent(in)                  :: node_ids(20)
+    integer, intent(in)                  :: node_ids(20),N
+    double precision, intent(in)         :: xi_ip(:),eta_ip(:),zeta_ip(:),w_xi(:),w_eta(:),w_zeta(:)
     integer, intent(in)                  :: lsolid20Num, elemNum
     type(thermal_curve_type), intent(in) :: k
-    double precision, intent(out)        :: C_elem(20,20)
+    double precision, intent(out)        :: c_elem(20,20)
   end subroutine sol3_tsolid20_cond
 
-  subroutine sol3_tshell8_cond(fesim,node_coords,node_ids,tshell8Num,elemNum,k,thickness,tshell8_C)
+  subroutine sol3_tshell8_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,tshell8Num,elemNum,k,thickness,tshell8_C)
     use integration_schemes
     use fesimulation_typen
     implicit none
     type(fe_simulation), intent(in)      :: fesim
     double precision, intent(in)         :: node_coords(8,3), thickness
-    integer, intent(in)                  :: node_ids(8)
+    integer, intent(in)                  :: node_ids(8),N
+    double precision, intent(in)         :: xi_ip(:),eta_ip(:),w_xi(:),w_eta(:)
     integer, intent(in)                  :: tshell8Num, elemNum
     type(thermal_curve_type), intent(in) :: k
     double precision, intent(out), dimension(8,8)   :: tshell8_C
   end subroutine sol3_tshell8_cond
 
-  subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem)
+  subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,N,xi_ip,w_xi,beam2Num,elemNum,k,c_elem)
     ! Use
     use integration_schemes
     use fesimulation_typen
@@ -88,6 +91,8 @@ interface
     type(fe_simulation), intent(in)      :: fesim
     double precision, intent(in)         :: node_coords(2,3)  !< nodal coordinates of element nodes
     integer, intent(in)                  :: node_ids(2)       !< node-ids
+    integer, intent(in)                  :: N
+    double precision, intent(in)         :: xi_ip(:),w_xi(:)
     integer, intent(in)                  :: beam2Num           !< index of the beam2 element in fesim%elemente%beam2s
     integer, intent(in)                  :: elemNum           !< element number (eid)
     type(thermal_curve_type), intent(in) :: k                  !< thermal curve of element
@@ -118,9 +123,7 @@ double precision, allocatable       :: c_elem (:,:)
 Mat                                 :: preall ! preallocator for C
 
 integer                             :: ii,jj, kk,ll,e,lsolid20Num,quad8Num,beam2Num,elemNum=0
-PetscInt                            :: nnodes_per_elem,nnodes_global,mpc_size
-PetscInt                            :: d_nz,o_nz
-PetscInt, allocatable               :: d_nnz(:), o_nnz(:)
+PetscInt                            :: nlocal,nnodes_global,mpc_size
 integer                             :: err_code=0
 integer                             :: pid, tmidid
 type(thermal_curve_type)            :: k
@@ -131,15 +134,14 @@ PetscReal                           :: mpc_pen,self_mpc_pen
 PetscInt                            :: max_mpc_size
 PetscInt,allocatable                :: a_indices(:)
 PetscReal,allocatable               :: a_vals(:),arr_penalty(:,:)
+logical,allocatable                 :: s_id_seen(:) ! keeps track of whether an s_id has already been added. this is necessary, since each mech. dof requires its own mpc
 
-Vec                                 :: layout_vec
-PetscInt                            :: first_local, last_local
-PetscInt                            :: nlocal, nremote,rstart, rend, cstart, cend
 double precision                    :: mat_info(MAT_INFO_SIZE)
 double precision                    :: t0,t1
 
-logical,allocatable                 :: s_id_seen(:) ! keeps track of whether an s_id has already been added. this is necessary, since each mech. dof requires its own mpc
 logical                             :: t_found, k_found
+double precision,allocatable        :: xi_ip(:),eta_ip(:),zeta_ip(:),w_xi(:),w_eta(:),w_zeta(:)
+integer                             :: N
 
 PetscMPIInt                         :: rank
 PetscErrorCode                      :: ierr
@@ -159,12 +161,6 @@ call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
 
 ! == ndof
 nnodes_global = size(fesim%knoten%nodes)
-! Determine PETSc ownership range with a temporary vector
-call VecCreate(PETSC_COMM_WORLD, layout_vec, ierr); CHKERRQ(ierr)
-call VecSetSizes(layout_vec, PETSC_DECIDE, nnodes_global, ierr); CHKERRQ(ierr)
-call VecSetFromOptions(layout_vec, ierr); CHKERRQ(ierr)
-call VecGetOwnershipRange(layout_vec, first_local, last_local, ierr); CHKERRQ(ierr)
-call VecDestroy(layout_vec, ierr); CHKERRQ(ierr)
 
 ! Allocate preallocation arrays for LOCAL rows only
 nlocal = count(mpi_node_proc_dist == rank) ! number of local nodes is set according to the mpi_node_proc_map
@@ -184,6 +180,12 @@ call MatSetOption(C, MAT_NO_OFF_PROC_ENTRIES, PETSC_FALSE, ierr); CHKERRQ(ierr) 
 ! Iter through all the elements
 ! Solid20s
 allocate(node_ids(20),node_coords(20,3),c_elem(20,20))
+! Get integration points
+N = 8
+allocate(xi_ip(N),eta_ip(N),zeta_ip(N),w_xi(N),w_eta(N),w_zeta(N))
+call integration_points_3d( 2, "Gauss",   xi_ip, w_xi, &
+                            2, "Gauss",  eta_ip, w_eta, &
+                            2, "Gauss", zeta_ip, w_zeta)
 do jj = 1,size(fesim%elemente%lsolid20s,1)
     if (mpi_lsolid20_proc_dist(jj) .NE. rank) cycle
     lsolid20Num = fesim%elemente%lsolid20s(jj)%eid
@@ -226,7 +228,7 @@ do jj = 1,size(fesim%elemente%lsolid20s,1)
     end do
 
     ! Get local tsolid20_C-Matrix
-    call sol3_tsolid20_cond(fesim,node_coords,node_ids,lsolid20Num,elemNum,k,c_elem)
+    call sol3_tsolid20_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,lsolid20Num,elemNum,k,c_elem)
 
     ! Get penalty
     self_mpc_pen = max(self_mpc_pen,maxval(abs(c_elem)))
@@ -235,8 +237,14 @@ do jj = 1,size(fesim%elemente%lsolid20s,1)
     call MatSetValues(C,20,node_ids-1,20,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
 end do
 deallocate(node_ids,node_coords,c_elem)
+deallocate(xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta)
 ! QUAD8s
 allocate(node_ids(8),node_coords(8,3),c_elem(8,8))
+! Get integration points
+N = 4
+allocate(xi_ip(N),eta_ip(N),w_xi(N),w_eta(N))
+call integration_points_2d( 2, "Gauss",   xi_ip, w_xi, &
+                            2, "Gauss",  eta_ip, w_eta)
 do jj = 1,size(fesim%elemente%quad8s,1)
     if (mpi_quad8_proc_dist(jj) .NE. rank) cycle
     quad8Num = fesim%elemente%quad8s(jj)%eid
@@ -318,7 +326,7 @@ do jj = 1,size(fesim%elemente%quad8s,1)
     end do
 
     ! Get local tshell8_C-Matrix
-    call sol3_tshell8_cond(fesim,node_coords,node_ids,quad8Num,elemNum,k,t,c_elem)
+    call sol3_tshell8_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,quad8Num,elemNum,k,t,c_elem)
 
     ! Get penalty! Get penalty
     self_mpc_pen = max(self_mpc_pen,maxval(abs(c_elem)))
@@ -327,9 +335,17 @@ do jj = 1,size(fesim%elemente%quad8s,1)
     call MatSetValues(C,8,node_ids-1,8,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
 end do
 deallocate(node_ids,node_coords,c_elem)
-
+deallocate(xi_ip,eta_ip,w_xi,w_eta)
 ! BEAM2s
 allocate(node_ids(2),node_coords(2,3),c_elem(2,2))
+N = 2
+allocate(xi_ip(N),w_xi(N))
+! Get Gauss points and weights for 2-point 1d-integration
+! call gauss_integration(2, xi, w_xi) ! <--cant use this, because it goes from xi=[-1,1], but legacy beam2_shape_function-routine needs xi=[0,1]
+! Therefore, compute xi and w_xi manually:
+xi_ip(1) = 0.5 + 1/sqrt(12.0)
+xi_ip(2) = 0.5 - 1/sqrt(12.0)
+w_xi = 1.0d0
 do jj=1,size(fesim%elemente%beam2s,1)
     if (mpi_beam2_proc_dist(jj) .NE. rank) cycle
     beam2Num = fesim%elemente%beam2s(jj)%eid
@@ -370,7 +386,7 @@ do jj=1,size(fesim%elemente%beam2s,1)
         node_coords(ii,:) = fesim%knoten%nodes(node_ids(ii))%coords
     end do
     ! Get local tbeam2_C-Matrix
-    call sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem)
+    call sol3_tbeam2_cond(fesim,node_coords,node_ids,N,xi_ip,w_xi,beam2Num,elemNum,k,c_elem)
 
     ! Get penalty! Get penalty
     self_mpc_pen = max(self_mpc_pen,maxval(abs(c_elem)))
@@ -379,6 +395,7 @@ do jj=1,size(fesim%elemente%beam2s,1)
     call MatSetValues(C,2,node_ids-1,2,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
 end do
 deallocate(node_ids,node_coords,c_elem)
+deallocate(xi_ip,w_xi)
 
 ! Set the global mpc_pen to the max of self_mpc_pen from all ranks
 call MPI_Allreduce(self_mpc_pen, mpc_pen, 1, MPI_DOUBLE_PRECISION, MPI_MAX, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)

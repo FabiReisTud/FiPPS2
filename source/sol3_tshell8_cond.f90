@@ -31,7 +31,7 @@
 !> @author Fabian Reisener, TU Dresden, WM 2026
 !
 ! =================================================================================================
-subroutine sol3_tshell8_cond(fesim,node_coords,node_ids,tshell8Num,elemNum,k,thickness,tshell8_C)
+subroutine sol3_tshell8_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,tshell8Num,elemNum,k,thickness,tshell8_C)
 ! =================================================================================================
 ! use
 !
@@ -76,6 +76,8 @@ end interface
 type(fe_simulation), intent(inout)                   :: fesim
 double precision, intent(in)                      :: node_coords(8,3)  !< (20,3)-Array containing global coordinates of element nodes
 integer, intent(in)                               :: node_ids(8)       !< 20-Array containing all node-ids for eval of IP-temperature
+integer, intent(in)                               :: N
+double precision, intent(in)                      :: xi_ip(:),eta_ip(:),w_xi(:),w_eta(:)
 integer, intent(in)                               :: tshell8Num        !< number of the lsolid20 element (only used for error messages)
 integer, intent(in)                               :: elemNum            !< element number of the lsolid20 element (only used for error messages)
 type(thermal_curve_type), intent(in)              :: k                  !< thermal curve of element
@@ -85,9 +87,7 @@ double precision, intent(in)                      :: thickness          !< shell
 double precision, intent(out), dimension(8,8)   :: tshell8_C !< 8x8-Element conduction matrix
 !
 ! Internal
-integer                                           :: err_code=0, ii, jj, kk, N
-double precision, allocatable, dimension(:)       :: xi_ip, eta_ip
-double precision, allocatable, dimension(:)       :: w_xi, w_eta
+integer                                           :: err_code=0, ii, jj, kk
 double precision, dimension(8)                    :: Ni, dNidx, dNidy, dNidz
 double precision, dimension(3,3)                  :: jac
 double precision                                  :: weight,dA, c, T_ip
@@ -101,16 +101,6 @@ tshell8_C = 0.d0
 ! =================================================================================================
 !
 ! Calculation
-!
-! Total number of integration points in Tsolid20-Element
-N = 4
-
-! allocate layer specific arrays for integration point values
-allocate(xi_ip(N),eta_ip(N),w_xi(N),w_eta(N))
-
-! set integration points and corresponding weights
-call integration_points_2d(2,"Gauss",xi_ip,w_xi,2,"Gauss",eta_ip,w_eta)
-
 ! Loop over integration points
 do ii=1,N
     ! Get the weight of the integration point
@@ -148,8 +138,6 @@ do kk = 1, 8
     end do
 end do
 
-! cleanup
-deallocate(xi_ip,eta_ip,w_xi,w_eta)
 ! =================================================================================================
 !
 ! Error handling

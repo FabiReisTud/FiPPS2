@@ -29,7 +29,7 @@
 !> @author Reisener, TU Dresden, 2026
 !
 ! =================================================================================================
-subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,beam2Num,elemNum,k,c_elem)
+subroutine sol3_tbeam2_cond(fesim,node_coords,node_ids,N,xi_ip,w_xi,beam2Num,elemNum,k,c_elem)
 ! =================================================================================================
 ! Use
   use integration_schemes
@@ -89,6 +89,8 @@ end interface
   type(fe_simulation), intent(inout)      :: fesim
   double precision, intent(in)         :: node_coords(2,3)  !< nodal coordinates of element nodes
   integer, intent(in)                  :: node_ids(2)       !< node-ids
+  integer, intent(in)                  :: N
+  double precision, intent(in)         :: xi_ip(:),w_xi(:)
   integer, intent(in)                  :: beam2Num           !< index of the beam2 element in fesim%elemente%beam2s
   integer, intent(in)                  :: elemNum           !< element number (eid)
   type(thermal_curve_type), intent(in) :: k                  !< thermal curve of element
@@ -102,7 +104,7 @@ end interface
   integer                              :: err_code=0, ii,jj,kk
   double precision                     :: AA, I11, I22, I12, It, Emat, Gmat ! properties of beam2
   double precision                     :: le, c, T_node(2), T_ip
-  double precision                     :: xi(2), w_xi(2), Ncubic1(2),Ncubic2(2),Nlinear(2),dNcubic1dxi(2),dNcubic2dxi(2),dNlineardxi(2) ! Shapefunction and its derivatives
+  double precision                     :: Ncubic1(2),Ncubic2(2),Nlinear(2),dNcubic1dxi(2),dNcubic2dxi(2),dNlineardxi(2) ! Shapefunction and its derivatives
   double precision                     :: ds, jac(3), dNidx(2),dNidy(2),dNidz(2)
 !
 ! =================================================================================================
@@ -139,23 +141,16 @@ end interface
       T_node = fesim%thermal%tref
   end if
 
-  ! Get Gauss points and weights for 2-point 1d-integration
-  ! call gauss_integration(2, xi, w_xi) ! <--cant use this, because it goes from xi=[-1,1], but legacy beam2_shape_function-routine needs xi=[0,1]
-  ! Therefore, compute xi and w_xi manually:
-  xi(1) = 0.5 + 1/sqrt(12.0)
-  xi(2) = 0.5 - 1/sqrt(12.0)
-  w_xi = 1.0d0
-
   ! Iter over Gauss Points
   do ii=1,2
     ! Get shape function etc. @ IP
-    call beam2_shape_functions(xi(ii),le,Ncubic1,Ncubic2,Nlinear)
+    call beam2_shape_functions(xi_ip(ii),le,Ncubic1,Ncubic2,Nlinear)
     ! Get Temperature @ IP (linear shape function)
     T_ip = T_node(1) * Nlinear(1) * w_xi(1) + T_node(2) * Nlinear(2) * w_xi(2)
     ! Get thermal conductivity @ T_ip
     c = thermal_curve_eval(k,T_ip)
     ! Get derivative of shape function @ IP
-    call beam2_shape_functions_x_y_z(xi(ii),le,node_coords,dNidx,dNidy,dNidz,ds,jac)
+    call beam2_shape_functions_x_y_z(xi_ip(ii),le,node_coords,dNidx,dNidy,dNidz,ds,jac)
     do jj = 1,2
       do kk =1,2
         c_elem(jj,kk) = c_elem(jj,kk) + c*AA*w_xi(ii)*ds* &
