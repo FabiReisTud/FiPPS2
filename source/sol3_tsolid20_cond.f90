@@ -31,7 +31,7 @@
 !> @author Fabian Reisener, TU Dresden, WM 2026
 !
 ! =================================================================================================
-subroutine sol3_tsolid20_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,lsolid20Num,elemNum,k,c_elem)
+subroutine sol3_tsolid20_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,Ni,lsolid20Num,elemNum,k,c_elem)
 ! =================================================================================================
 ! use
 !
@@ -66,6 +66,7 @@ double precision, intent(in)                      :: node_coords(20,3)  !< (20,3
 integer, intent(in)                               :: node_ids(20)       !< 20-Array containing all node-ids for eval of IP-temperature
 integer, intent(in)                               :: N
 double precision, intent(in)                      :: xi_ip(:),eta_ip(:),zeta_ip(:),w_xi(:),w_eta(:),w_zeta(:)
+double precision, intent(in)                      :: Ni(:,:)
 integer, intent(in)                               :: lsolid20Num        !< number of the lsolid20 element (only used for error messages)
 integer, intent(in)                               :: elemNum            !< element number of the lsolid20 element (only used for error messages)
 type(thermal_curve_type), intent(in)              :: k                  !< thermal curve of element
@@ -76,7 +77,6 @@ double precision, intent(out), dimension(20,20)   :: c_elem !< 20x20-Element con
 ! Internal
 integer                                           :: err_code=0, ii, jj, kk
 double precision, dimension(20)                   :: dNidx, dNidy, dNidz, J
-double precision, dimension(20)                   :: Ni,dNidxi, dNideta, dNidzeta
 double precision                                  :: weight, detJac
 
 
@@ -100,10 +100,9 @@ do ii=1,N
     ! Temperatur an IP über Quadratur holen, falls ein Temperaturfeld bereits berechnet wurde
     if (allocated(fesim%thermal%temperature)) then
         T_ip = 0.d0
-        call hexa20_shapefunctions_xi_eta_zeta(xi_ip(ii), eta_ip(ii), zeta_ip(ii), Ni, dNidxi, dNideta, dNidzeta)
         do jj=1,20
             if (node_ids(jj) >= 1 .and. node_ids(jj) <= size(fesim%thermal%temperature)) then
-                T_ip = T_ip + Ni(jj) * fesim%thermal%temperature(node_ids(jj)) ! Knotenanteil der IP-Temperatur hinzufügen
+                T_ip = T_ip + Ni(ii,jj) * fesim%thermal%temperature(node_ids(jj)) ! Knotenanteil der IP-Temperatur hinzufügen
             end if
         end do
     else

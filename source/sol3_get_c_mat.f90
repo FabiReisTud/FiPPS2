@@ -57,7 +57,7 @@ implicit none
 !
 ! Interfaces
 interface
-  subroutine sol3_tsolid20_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,lsolid20Num,elemNum,k,c_elem)
+  subroutine sol3_tsolid20_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,Ni,lsolid20Num,elemNum,k,c_elem)
     use integration_schemes
     use fesimulation_typen
     implicit none
@@ -65,12 +65,13 @@ interface
     double precision, intent(in)         :: node_coords(20,3)
     integer, intent(in)                  :: node_ids(20),N
     double precision, intent(in)         :: xi_ip(:),eta_ip(:),zeta_ip(:),w_xi(:),w_eta(:),w_zeta(:)
+    double precision, intent(in)         :: Ni(:,:)
     integer, intent(in)                  :: lsolid20Num, elemNum
     type(thermal_curve_type), intent(in) :: k
     double precision, intent(out)        :: c_elem(20,20)
   end subroutine sol3_tsolid20_cond
 
-  subroutine sol3_tshell8_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,tshell8Num,elemNum,k,thickness,tshell8_C)
+  subroutine sol3_tshell8_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,Ni,tshell8Num,elemNum,k,thickness,tshell8_C)
     use integration_schemes
     use fesimulation_typen
     implicit none
@@ -78,6 +79,7 @@ interface
     double precision, intent(in)         :: node_coords(8,3), thickness
     integer, intent(in)                  :: node_ids(8),N
     double precision, intent(in)         :: xi_ip(:),eta_ip(:),w_xi(:),w_eta(:)
+    double precision, intent(in)         :: Ni(:,:)
     integer, intent(in)                  :: tshell8Num, elemNum
     type(thermal_curve_type), intent(in) :: k
     double precision, intent(out), dimension(8,8)   :: tshell8_C
@@ -99,6 +101,25 @@ interface
     ! Output
     double precision, intent(out), dimension(2,2) :: c_elem !< 2x2-Element conduction matrix
   end subroutine
+
+  subroutine hexa20_shapefunctions_xi_eta_zeta(xi,eta,zeta,Ni,dNidxi,dNideta,dNidzeta)
+    !use
+    use globale_variablen
+    implicit none
+    !in
+    double precision, intent(in)::xi,eta,zeta
+    !out
+    double precision, optional ,intent(out),dimension(20)::Ni,dNidxi,dNideta,dNidzeta
+  end subroutine
+
+  subroutine quad8_ansatzfunction_xieta(xi, eta, Ni, dNidxi, dNideta, d2Nidxi2, d2Nidxideta, d2Nidetadxi, d2Nideta2)
+      ! Input
+      double precision, intent(in)                              :: xi, eta
+      ! Output
+      double precision, dimension(8), optional, intent(out)     :: Ni
+      double precision, dimension(8), optional, intent(out)     :: dNidxi, dNideta
+      double precision, dimension(8), optional, intent(out)     :: d2Nidxi2, d2Nidxideta, d2Nidetadxi, d2Nideta2
+    end subroutine quad8_ansatzfunction_xieta
 end interface
 ! =================================================================================================
 !
@@ -140,7 +161,7 @@ double precision                    :: mat_info(MAT_INFO_SIZE)
 double precision                    :: t0,t1
 
 logical                             :: t_found, k_found
-double precision,allocatable        :: xi_ip(:),eta_ip(:),zeta_ip(:),w_xi(:),w_eta(:),w_zeta(:)
+double precision,allocatable        :: xi_ip(:),eta_ip(:),zeta_ip(:),w_xi(:),w_eta(:),w_zeta(:),Ni(:,:)
 integer                             :: N
 
 PetscMPIInt                         :: rank
@@ -186,6 +207,12 @@ allocate(xi_ip(N),eta_ip(N),zeta_ip(N),w_xi(N),w_eta(N),w_zeta(N))
 call integration_points_3d( 2, "Gauss",   xi_ip, w_xi, &
                             2, "Gauss",  eta_ip, w_eta, &
                             2, "Gauss", zeta_ip, w_zeta)
+! Get shape function for each Node at each integration point
+allocate(Ni(N,20))
+do jj=1,N
+  call hexa20_shapefunctions_xi_eta_zeta(xi_ip(jj), eta_ip(jj), zeta_ip(jj), Ni(jj,:))
+end do
+! Iter over lsolid20s
 do jj = 1,size(fesim%elemente%lsolid20s,1)
     if (mpi_lsolid20_proc_dist(jj) .NE. rank) cycle
     lsolid20Num = fesim%elemente%lsolid20s(jj)%eid
@@ -228,7 +255,7 @@ do jj = 1,size(fesim%elemente%lsolid20s,1)
     end do
 
     ! Get local tsolid20_C-Matrix
-    call sol3_tsolid20_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,lsolid20Num,elemNum,k,c_elem)
+    call sol3_tsolid20_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,Ni,lsolid20Num,elemNum,k,c_elem)
 
     ! Get penalty
     self_mpc_pen = max(self_mpc_pen,maxval(abs(c_elem)))
@@ -237,7 +264,7 @@ do jj = 1,size(fesim%elemente%lsolid20s,1)
     call MatSetValues(C,20,node_ids-1,20,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
 end do
 deallocate(node_ids,node_coords,c_elem)
-deallocate(xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta)
+deallocate(xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,Ni)
 ! QUAD8s
 allocate(node_ids(8),node_coords(8,3),c_elem(8,8))
 ! Get integration points
@@ -245,6 +272,11 @@ N = 4
 allocate(xi_ip(N),eta_ip(N),w_xi(N),w_eta(N))
 call integration_points_2d( 2, "Gauss",   xi_ip, w_xi, &
                             2, "Gauss",  eta_ip, w_eta)
+                            ! Get shape function for each Node at each integration point
+allocate(Ni(N,8))
+do jj=1,N
+  call quad8_ansatzfunction_xieta(xi_ip(ii), eta_ip(ii), Ni(jj,:))
+end do
 do jj = 1,size(fesim%elemente%quad8s,1)
     if (mpi_quad8_proc_dist(jj) .NE. rank) cycle
     quad8Num = fesim%elemente%quad8s(jj)%eid
@@ -326,7 +358,7 @@ do jj = 1,size(fesim%elemente%quad8s,1)
     end do
 
     ! Get local tshell8_C-Matrix
-    call sol3_tshell8_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,quad8Num,elemNum,k,t,c_elem)
+    call sol3_tshell8_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,Ni,quad8Num,elemNum,k,t,c_elem)
 
     ! Get penalty! Get penalty
     self_mpc_pen = max(self_mpc_pen,maxval(abs(c_elem)))

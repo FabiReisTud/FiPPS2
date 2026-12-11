@@ -31,7 +31,7 @@
 !> @author Fabian Reisener, TU Dresden, WM 2026
 !
 ! =================================================================================================
-subroutine sol3_tshell8_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,tshell8Num,elemNum,k,thickness,tshell8_C)
+subroutine sol3_tshell8_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,Ni,tshell8Num,elemNum,k,thickness,tshell8_C)
 ! =================================================================================================
 ! use
 !
@@ -46,15 +46,6 @@ implicit none
 !
 ! Interfaces
 interface
-    subroutine quad8_ansatzfunction_xieta(xi, eta, Ni, dNidxi, dNideta, d2Nidxi2, d2Nidxideta, d2Nidetadxi, d2Nideta2)
-      ! Input
-      double precision, intent(in)                              :: xi, eta
-      ! Output
-      double precision, dimension(8), optional, intent(out)     :: Ni
-      double precision, dimension(8), optional, intent(out)     :: dNidxi, dNideta
-      double precision, dimension(8), optional, intent(out)     :: d2Nidxi2, d2Nidxideta, d2Nidetadxi, d2Nideta2
-    end subroutine quad8_ansatzfunction_xieta
-
     subroutine quad8_ansatzfunction_x_y_z(xi,eta,node_coordinates,dNidx,dNidy,dNidz,dA,jac)
       ! Input
       double precision                      :: xi !< Natural coordinate xi
@@ -73,11 +64,12 @@ end interface
 ! Data types
 !
 ! Input
-type(fe_simulation), intent(inout)                   :: fesim
+type(fe_simulation), intent(inout)                :: fesim
 double precision, intent(in)                      :: node_coords(8,3)  !< (20,3)-Array containing global coordinates of element nodes
 integer, intent(in)                               :: node_ids(8)       !< 20-Array containing all node-ids for eval of IP-temperature
 integer, intent(in)                               :: N
 double precision, intent(in)                      :: xi_ip(:),eta_ip(:),w_xi(:),w_eta(:)
+double precision, intent(in)                      :: Ni(:,:)
 integer, intent(in)                               :: tshell8Num        !< number of the lsolid20 element (only used for error messages)
 integer, intent(in)                               :: elemNum            !< element number of the lsolid20 element (only used for error messages)
 type(thermal_curve_type), intent(in)              :: k                  !< thermal curve of element
@@ -88,7 +80,7 @@ double precision, intent(out), dimension(8,8)   :: tshell8_C !< 8x8-Element cond
 !
 ! Internal
 integer                                           :: err_code=0, ii, jj, kk
-double precision, dimension(8)                    :: Ni, dNidx, dNidy, dNidz
+double precision, dimension(8)                    :: dNidx, dNidy, dNidz
 double precision, dimension(3,3)                  :: jac
 double precision                                  :: weight,dA, c, T_ip
 !
@@ -105,14 +97,12 @@ tshell8_C = 0.d0
 do ii=1,N
     ! Get the weight of the integration point
     weight = w_xi(ii)*w_eta(ii)
-    ! Get the shape function and its derivatives at IP
-    call quad8_ansatzfunction_xieta(xi_ip(ii), eta_ip(ii), Ni)
     ! Get the temperature at the integration point by looking over all nodes of element
     if (allocated(fesim%thermal%temperature)) then
         T_ip = 0.d0
         do jj=1,8
             if (node_ids(jj) >= 1 .and. node_ids(jj) <= size(fesim%thermal%temperature)) then
-                T_ip = T_ip + Ni(jj) * fesim%thermal%temperature(node_ids(jj)) ! Knotenanteil der IP-Temperatur hinzufügen
+                T_ip = T_ip + Ni(ii,jj) * fesim%thermal%temperature(node_ids(jj)) ! Knotenanteil der IP-Temperatur hinzufügen
             end if
         end do
     else
