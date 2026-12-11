@@ -115,6 +115,7 @@ Mat,intent(out)                 :: C !< C
 integer, allocatable                :: node_ids (:)
 double precision, allocatable       :: node_coords (:,:)
 double precision, allocatable       :: c_elem (:,:)
+Mat                                 :: preall ! preallocator for C
 
 integer                             :: ii,jj, kk,ll,e,lsolid20Num,quad8Num,beam2Num,elemNum=0
 PetscInt                            :: nnodes_per_elem,nnodes_global,mpc_size
@@ -135,8 +136,9 @@ Vec                                 :: layout_vec
 PetscInt                            :: first_local, last_local
 PetscInt                            :: nlocal, nremote,rstart, rend, cstart, cend
 double precision                    :: mat_info(MAT_INFO_SIZE)
+double precision                    :: t0,t1
 
-logical,allocatable                 :: s_id_seen(:) ! keeps track of whether an s_id has already had its m_ids added to its d_nnz-entry
+logical,allocatable                 :: s_id_seen(:) ! keeps track of whether an s_id has already been added. this is necessary, since each mech. dof requires its own mpc
 logical                             :: t_found, k_found
 
 PetscMPIInt                         :: rank
@@ -166,26 +168,18 @@ call VecDestroy(layout_vec, ierr); CHKERRQ(ierr)
 
 ! Allocate preallocation arrays for LOCAL rows only
 nlocal = count(mpi_node_proc_dist == rank) ! number of local nodes is set according to the mpi_node_proc_map
-nremote = nnodes_global - nlocal
-allocate(d_nnz(nlocal), o_nnz(nlocal), s_id_seen(nnodes_global))
 
-! Estimate element, convection and MPC contributions
-call sol3_estimate_c_nnz(fesim)
-o_nz  = 0
-d_nz = 0
+! Create preallocator
+call write_preallocator(fesim,preall)
 
 ! Create global conductivity matrix C
-call MatCreateAIJ(PETSC_COMM_WORLD, &
-                  PETSC_DECIDE, PETSC_DECIDE, &
-                  nnodes_global, nnodes_global, &
-                  d_nz, d_nnz, &
-                  o_nz, o_nnz, &
-                  C, ierr); CHKERRQ(ierr)
+call MatCreate(PETSC_COMM_WORLD,C,ierr); CHKERRQ(ierr)
+call MatSetType(C,MATMPIAIJ,ierr); CHKERRQ(ierr)
+call MatSetSizes(C,nlocal,nlocal,nnodes_global,nnodes_global,ierr); CHKERRQ(ierr)
+call MatPreallocatorPreallocate(preall, PETSC_TRUE, C, ierr); CHKERRQ(ierr)
+call MatDestroy(preall,ierr); CHKERRQ(ierr)
 call MatSetOption(C, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_TRUE, ierr); CHKERRQ(ierr)  ! Throw an error, if a MalAllocation occurs (shouldnt happen)
 call MatSetOption(C, MAT_NO_OFF_PROC_ENTRIES, PETSC_FALSE, ierr); CHKERRQ(ierr)          ! Throw an error if values are inserted into C at another rank
-
-call MatGetOwnershipRange(C, rstart, rend, ierr); CHKERRQ(ierr)
-call MatGetOwnershipRangeColumn(C, cstart, cend, ierr); CHKERRQ(ierr)
 
 ! Iter through all the elements
 ! Solid20s
@@ -391,7 +385,7 @@ call MPI_Allreduce(self_mpc_pen, mpc_pen, 1, MPI_DOUBLE_PRECISION, MPI_MAX, PETS
 
 !! Add Penalty-MPC-contributions to the C-Matrix
 !! For now, this is only done on rank 0, since the number of mpcs is usually pretty small
-if (rank == 0) then
+if (rank == 0 .and. fesim%is_mpc) then
   write(*,*) 'Adding the Penalty-MPC-Contributions to the C-Matrix'
   mpc_pen = mpc_pen * 10000 ! increase max element stiffness by xxx
   s_id_seen = .false.
@@ -441,8 +435,6 @@ call MatAssemblyEnd(C, MAT_FINAL_ASSEMBLY, ierr); CHKERRQ(ierr)
 !write(*,*) 'Allocated NZ:   ', mat_info(MAT_INFO_NZ_ALLOCATED)
 !write(*,*) 'Used NZ:        ', mat_info(MAT_INFO_NZ_USED)
 !write(*,*) 'Unused NZ:      ', mat_info(MAT_INFO_NZ_UNNEEDED)
-! Cleanup
-deallocate(d_nnz, o_nnz, s_id_seen)
 
 ! =================================================================================================
 !
@@ -453,7 +445,7 @@ deallocate(d_nnz, o_nnz, s_id_seen)
 if (err_code /= 0) then
 
    write(*,*)                      'An error occured in subroutine'
-   write(*,*)                      'tsolid20_cond_control'
+   write(*,*)                      'sol3_get_c_mat'
    write(*,'(A,I2)',advance='YES') ' Errorcode: ', err_code
    write(*,*)                      'exit program '
    stop
@@ -463,197 +455,76 @@ end if
 contains
 
 ! =================================================================================================
-! Estimate the number of diagonal and off-diagonal nonzeros per local row.
-!
-! All element and MPC connectivities are considered on every rank.
-! This is intentional: an element assigned to another rank can still
-! contribute entries to rows owned by this rank.
-!
-! The estimator counts contributions rather than maintaining a global
-! sparse adjacency structure. Consequently, duplicate entries can be
-! counted more than once. The result is a safe upper bound, capped by
-! the maximum possible number of columns in each block.
-!
+! Write a preallocator for the C matrix with zero-entries
 ! =================================================================================================
-subroutine sol3_estimate_c_nnz(fesim)
+subroutine write_preallocator(fesim,preall)
+#include "petsc/finclude/petscmat.h"
+  use petscmat
 
-    implicit none
+  implicit none
 
-    type(fe_simulation), intent(in) :: fesim
+  ! Input
+  type(fe_simulation), intent(in) :: fesim
+  ! Output
+  Mat, intent(out)                :: preall
+  ! Internal
+  double precision, allocatable   :: zeros(:,:)
+  integer, allocatable            :: mpc_indices(:)
+  integer                         :: mpc_size
 
-    integer                         :: ii_est, jj_est
-    integer                         :: conv_nodes(8)
-    integer, allocatable            :: mpc_nodes(:)
-    PetscInt                        :: mpc_size_est
-    PetscInt                        :: max_mpc_size_est
+  ! Create preallocator
+  call MatCreate(PETSC_COMM_WORLD,preall,ierr); CHKERRQ(ierr)
+  call MatSetType(preall, MATPREALLOCATOR, ierr); CHKERRQ(ierr)
+  call MatSetSizes(preall, nlocal, nlocal, nnodes_global, nnodes_global, ierr); CHKERRQ(ierr)
+  call MatSetUp(preall, ierr); CHKERRQ(ierr)
 
-    ! Initialize counts
-    d_nnz = 0
-    o_nnz = 0
+  ! Iterate through elements
+  allocate(zeros(20,20))
+  zeros=0
+  do ii=1,size(fesim%elemente%lsolid20s)
+    if (mpi_lsolid20_proc_dist(ii) .ne. rank) cycle
+    call MatSetValues(preall,20,fesim%elemente%lsolid20s(ii)%nids-1,20,fesim%elemente%lsolid20s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
+  end do
+  deallocate(zeros)
 
-    ! =============================================================================================
-    ! 1. SOLID20 elements
-    ! =============================================================================================
+  allocate(zeros(8,8))
+  zeros=0
+  do ii=1,size(fesim%elemente%quad8s)
+    if (mpi_quad8_proc_dist(ii) .ne. rank) cycle
+    call MatSetValues(preall,8,fesim%elemente%quad8s(ii)%nids-1,8,fesim%elemente%quad8s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
+  end do
+  deallocate(zeros)
 
-    do ii_est = 1, size(fesim%elemente%lsolid20s)
+  allocate(zeros(2,2))
+  zeros=0
+  do ii=1,size(fesim%elemente%beam2s)
+    if (mpi_beam2_proc_dist(ii) .ne. rank) cycle
+    call MatSetValues(preall,2,fesim%elemente%beam2s(ii)%nids-1,2,fesim%elemente%beam2s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
+  end do
+  deallocate(zeros)
 
-        call count_block(fesim%elemente%lsolid20s(ii_est)%nids)
-
+  if (rank==0) then
+    max_mpc_size = 0
+    do ii=1,size(fesim%randbedingungen%mpcs)
+      max_mpc_size = max(max_mpc_size,size(fesim%randbedingungen%mpcs(ii)%independend)+1)
     end do
 
-    ! =============================================================================================
-    ! 2. QUAD8 elements
-    ! =============================================================================================
-
-    do ii_est = 1, size(fesim%elemente%quad8s)
-
-        call count_block(fesim%elemente%quad8s(ii_est)%nids)
-
+    allocate(mpc_indices(max_mpc_size),zeros(max_mpc_size,max_mpc_size))
+    zeros = 0
+    do ii=1,size(fesim%randbedingungen%mpcs)
+      mpc_size = size(fesim%randbedingungen%mpcs(ii)%independend)+1
+      mpc_indices(1) = fesim%randbedingungen%mpcs(ii)%dependend%nid
+      do jj=2,mpc_size
+        mpc_indices(jj) = fesim%randbedingungen%mpcs(ii)%independend(jj-1)%nid
+      end do
+      call MatSetValues(preall,mpc_size,mpc_indices(1:mpc_size)-1,mpc_size,mpc_indices(1:mpc_size)-1,zeros(1:mpc_size,1:mpc_size),INSERT_VALUES,ierr); CHKERRQ(ierr)
     end do
+    deallocate(mpc_indices,zeros)
+  end if
 
-    ! =============================================================================================
-    ! 3. BEAM2 elements
-    ! =============================================================================================
-
-    do ii_est = 1, size(fesim%elemente%beam2s)
-
-        call count_block(fesim%elemente%beam2s(ii_est)%nids)
-
-    end do
-
-    ! =============================================================================================
-    ! 4. Convection boundary conditions
-    !
-    ! sol3_get_q_vec adds an 8x8 matrix for every convection boundary.
-    ! =============================================================================================
-
-    do ii_est = 1, size(fesim%thermal%convections)
-
-        conv_nodes(1) = fesim%thermal%convections(ii_est)%nid1
-        conv_nodes(2) = fesim%thermal%convections(ii_est)%nid2
-        conv_nodes(3) = fesim%thermal%convections(ii_est)%nid3
-        conv_nodes(4) = fesim%thermal%convections(ii_est)%nid4
-        conv_nodes(5) = fesim%thermal%convections(ii_est)%nid5
-        conv_nodes(6) = fesim%thermal%convections(ii_est)%nid6
-        conv_nodes(7) = fesim%thermal%convections(ii_est)%nid7
-        conv_nodes(8) = fesim%thermal%convections(ii_est)%nid8
-
-        call count_block(conv_nodes)
-
-    end do
-
-    ! =============================================================================================
-    ! 5. MPC penalty contributions
-    !
-    ! Each MPC adds a dense matrix of size:
-    !
-    !     (1 + number of independent nodes) x (1 + number of independent nodes)
-    !
-    ! The dependent and independent nodes are therefore all mutually coupled.
-    !
-    ! The s_id_seen logic deliberately mirrors the current MPC assembly:
-    ! only the first MPC encountered for a dependent node is inserted.
-    ! =============================================================================================
-
-    s_id_seen = .false.
-
-    ! Determine maximum MPC size
-    max_mpc_size_est = 1
-
-    do ii_est = 1, size(fesim%randbedingungen%mpcs)
-
-        max_mpc_size_est = max(max_mpc_size_est, &
-            size(fesim%randbedingungen%mpcs(ii_est)%independend) + 1)
-
-    end do
-
-    allocate(mpc_nodes(max_mpc_size_est))
-
-    do ii_est = 1, size(fesim%randbedingungen%mpcs)
-
-        if (.not. s_id_seen(fesim%randbedingungen%mpcs(ii_est)%dependend%nid)) then
-
-            s_id_seen(fesim%randbedingungen%mpcs(ii_est)%dependend%nid) = .true.
-
-            mpc_size_est = size(fesim%randbedingungen%mpcs(ii_est)%independend) + 1
-
-            ! Dependent node
-            mpc_nodes(1) = fesim%randbedingungen%mpcs(ii_est)%dependend%nid
-
-            ! Independent nodes
-            do jj_est = 1, mpc_size_est - 1
-
-                mpc_nodes(jj_est+1) = &
-                    fesim%randbedingungen%mpcs(ii_est)%independend(jj_est)%nid
-
-            end do
-
-            ! Count the full MPC coupling block
-            call count_block(mpc_nodes(1:mpc_size_est))
-
-        end if
-
-    end do
-
-    deallocate(mpc_nodes)
-
-end subroutine sol3_estimate_c_nnz
-
-
-! =================================================================================================
-! Count a dense block of matrix entries.
-!
-! ids contains 1-based global node IDs.
-!
-! Only rows owned by this rank are counted. Columns are classified as
-! diagonal or off-diagonal according to the PETSc ownership range.
-!
-! =================================================================================================
-subroutine count_block(ids)
-
-    implicit none
-
-    integer, intent(in) :: ids(:)
-
-    integer             :: ii_count, jj_count
-    PetscInt            :: row_id, col_id, local_row
-
-    do ii_count = 1, size(ids)
-
-        ! Convert row index to PETSc's zero-based indexing
-        row_id = ids(ii_count) - 1
-
-        ! Only count rows owned by this rank
-        if (row_id < first_local .or. row_id >= last_local) cycle
-
-        local_row = row_id - first_local + 1
-
-        do jj_count = 1, size(ids)
-
-            ! Convert column index to PETSc's zero-based indexing
-            col_id = ids(jj_count) - 1
-
-            if (col_id >= first_local .and. col_id < last_local) then
-
-                ! Diagonal block: locally owned columns
-                if (d_nnz(local_row) < nlocal) then
-                    d_nnz(local_row) = d_nnz(local_row) + 1
-                end if
-
-            else
-
-                ! Off-diagonal block: remotely owned columns
-                if (o_nnz(local_row) < nremote) then
-                    o_nnz(local_row) = o_nnz(local_row) + 1
-                end if
-
-            end if
-
-        end do
-
-    end do
-
-end subroutine count_block
-
+  ! MatAssembly
+  call MatAssemblyBegin(preall, MAT_FINAL_ASSEMBLY, ierr); CHKERRQ(ierr)
+  call MatAssemblyEnd(preall, MAT_FINAL_ASSEMBLY, ierr); CHKERRQ(ierr)
+end subroutine
 
 end subroutine

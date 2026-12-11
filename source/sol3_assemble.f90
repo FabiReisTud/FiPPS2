@@ -73,6 +73,7 @@ subroutine sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
   logical                           :: writee=.false.
   PetscInt                          :: is_free_size,is_bc_size
   double precision                  :: C_max
+  double precision                  :: t0,t1
 !
 ! =================================================================================================
 !
@@ -117,22 +118,28 @@ end interface
   call MPI_Comm_rank(PETSC_COMM_WORLD,rank,ierr); CHKERRQ(ierr)
 
 ! Assemble C-Matrix ALL RANKS
-  if (rank .eq. 0) write(*,*) 'Starting the assembly of the global conduction matrix'
+  if (rank .eq. 0) write(*,*) 'Starting assembly of C-matrix'
+  call cpu_time(t0)
   call sol3_get_c_mat(fesim,C)
-  if (rank .eq. 0) write(*,*) 'Finished the assembly of the global conduction matrix'
+  call cpu_time(t1)
+  if (rank .eq. 0) write(*,*) 'Finished assembly of C-matrix in',t1-t0,' seconds'
   ! Get Q, Qf-, Qc-Vector ALL RANKS
-  if (rank .eq. 0) write(*,*) 'Starting the assembly of the q vector'
+  if (rank .eq. 0) write(*,*) 'Starting assembly of q-vector'
+  call cpu_time(t0)
   call sol3_get_q_vec(fesim,C,Q,Qf,Qc,is_free,is_bc)
-  if (rank .eq. 0) write(*,*) 'Finished the assembly of the q vector'
+  call cpu_time(t1)
+  if (rank .eq. 0) write(*,*) 'Finished assembly of q-vector in',t1-t0,' seconds'
   ! Get C-submatrices
   call MatCreateSubMatrix(C, is_free, is_free, MAT_INITIAL_MATRIX, Cff, ierr); CHKERRQ(ierr)
   call MatCreateSubMatrix(C, is_free, is_bc,   MAT_INITIAL_MATRIX, Cfc, ierr); CHKERRQ(ierr)
   call MatCreateSubMatrix(C, is_bc,   is_free, MAT_INITIAL_MATRIX, Ccf, ierr); CHKERRQ(ierr)
   call MatCreateSubMatrix(C, is_bc,   is_bc,   MAT_INITIAL_MATRIX, Ccc, ierr); CHKERRQ(ierr)
   ! Get T, Tc-Vectors
-  if (rank .eq. 0) write(*,*) 'Starting the assembly of the T vector'
+  if (rank .eq. 0) write(*,*) 'Starting assembly of T-vector'
+  call cpu_time(t0)
   call sol3_get_t_vec(fesim,Tf,Tc,is_free,is_bc)
-  if (rank .eq. 0) write(*,*) 'Finished the assembly of the T vector'
+  call cpu_time(t1)
+  if (rank .eq. 0) write(*,*) 'Finished assembly of T-vector in',t1-t0,' seconds'
 
 ! Write the Matrices and Vectors, if requested
   if (writee) then

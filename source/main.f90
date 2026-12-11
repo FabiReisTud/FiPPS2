@@ -195,6 +195,7 @@ end interface
   Vec                                                   :: T,Tf,Tc,Q,Qf,Qc
   Mat                                                   :: C,Cff,Cfc,Ccf,Ccc
   IS                                                    :: is_free,is_bc
+  double precision                                      :: t0,t1
 !
 ! =================================================================================================
 !
@@ -297,24 +298,28 @@ end interface
         ! Starting
         ! Get index sets for free and constrained dofs on ALL RANKS on the first iteration
         if (rank .eq. 0) write(*,*) '====STARTING THERMAL SIMULATION===='
-        if (rank .eq. 0) write(*,*) 'Starting the getting of the dof index set'
+        if (rank .eq. 0) write(*,*) 'Starting getting of index sets'
+        if (rank==0) call cpu_time(t0)
         call sol3_get_dof_is(fesim,is_free,is_bc)
-        if (rank .eq. 0) write(*,*) 'Finished the getting of the dof index set'
+        if (rank==0) call cpu_time(t1)
+        if (rank .eq. 0) write(*,*) 'Finished getting index sets in  ',t1-t0,' seconds'
         do while(ii<=nn .AND. fesim%thermal%successful .EQ. .FALSE.)
             fesim%thermal%iteration = ii ! Set iteration number in thermal state
             if (rank .eq. 0) write(*,*) '====STARTING THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
             ! Assemble matrices
-            if (rank .eq. 0) write(*,*) 'Starting sol3_assemble'
             call sol3_assemble(fesim,Tf,Tc,Q,Qf,Qc,C,Cff,Cfc,Ccf,Ccc,is_free,is_bc)
-            if (rank .eq. 0) write(*,*) 'Finished sol3_assemble'
             ! Solve Matrices
             if (rank .eq. 0) write(*,*) 'Starting thermal solve'
+            if (rank==0) call cpu_time(t0)
             call sol3_solve(fesim,Tf,Tc,Qf,Qc,Cff,Cfc)
-            if (rank .eq. 0) write(*,*) 'Finished thermal solve'
+            if (rank==0) call cpu_time(t1)
+            if (rank .eq. 0) write(*,*) 'Finished thermal solve in       ',t1-t0,' seconds'
             ! Output to VTK
             if (rank .eq. 0) write(*,*) 'Starting thermal output'
+            if (rank==0) call cpu_time(t0)
             call sol3_output(fesim,Tf,Tc,is_free,is_bc)
-            if (rank .eq. 0) write(*,*) 'Finished thermal output'
+            if (rank==0) call cpu_time(t1)
+            if (rank .eq. 0) write(*,*) 'Finished thermal output in      ',t1-t0,' seconds'
             ! Destroy thermal matrices, Vectors and IndexSets
             call VecDestroy(Tf,ierr); CHKERRA(ierr)
             call VecDestroy(Tc,ierr); CHKERRA(ierr)

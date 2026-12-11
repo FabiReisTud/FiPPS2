@@ -124,8 +124,8 @@ else if (fesim%thermal%iterative .AND. fesim%thermal%iteration>1) then
     if (rank==0) then ! only run eps-calculation on 0
       eps = dot_product(fesim%thermal%temperature - fesim%thermal%temperature_old,fesim%thermal%temperature - fesim%thermal%temperature_old)
       eps = eps / dot_product(fesim%thermal%temperature_old,fesim%thermal%temperature_old)
-      write(*,*) 'Thermal temperature change norm = ',eps
-      write(*,*) '                      Tolerance = ',fesim%thermal%tolerance
+      write(*,*) 'Thermal temperature change norm=',eps
+      write(*,*) '                      Tolerance=',fesim%thermal%tolerance
     end if
     ! Broadcast
     call MPI_Bcast(eps, 1, MPI_DOUBLE_PRECISION, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)

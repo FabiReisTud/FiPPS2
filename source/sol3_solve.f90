@@ -108,9 +108,9 @@ call VecNorm(residual, NORM_2, rnorm, ierr); CHKERRQ(ierr)
 call VecNorm(RHS, NORM_2, rhsnorm, ierr); CHKERRQ(ierr)
 
 if (rhsnorm .gt. 0.0d0) then
-    if (rank==0) write(*,*) 'Relative residual = ', rnorm/rhsnorm
+    if (rank==0) write(*,*) '             Relative residual =', rnorm/rhsnorm
 else
-    if (rank==0) write(*,*) 'Absolute residual = ', rnorm
+    if (rank==0) write(*,*) '             Absolute residual =', rnorm
 endif
 
 call VecDestroy(residual, ierr); CHKERRQ(ierr)
