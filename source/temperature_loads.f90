@@ -125,14 +125,14 @@ use fesimulation_typen
       ! Quad8s
       elementtemperatures_vtk(1+eid_offset:eid_offset+size(fesim%elemente%quad8s,1)) = quad8_temperatures(:)
       eid_offset = eid_offset + size(fesim%elemente%quad8s,1)
-      ! Quad4s
-      elementtemperatures_vtk(1+eid_offset:eid_offset+size(fesim%elemente%quad4s,1)) = quad4_temperatures(:)
-      eid_offset = eid_offset + size(fesim%elemente%quad4s,1)
       ! Lsolid20s
       elementtemperatures_vtk(1+eid_offset:eid_offset+size(fesim%elemente%lsolid20s,1)) = lsolid20_temperatures(:)
       eid_offset = eid_offset + size(fesim%elemente%lsolid20s,1)
       ! Lsolid8s
       elementtemperatures_vtk(1+eid_offset:eid_offset+size(fesim%elemente%lsolid8s,1)) = lsolid8_temperatures(:)
+      eid_offset = eid_offset + size(fesim%elemente%lsolid8s,1)
+      ! Quad4s
+      elementtemperatures_vtk(1+eid_offset:eid_offset+size(fesim%elemente%quad4s,1)) = quad4_temperatures(:)
       ! Write elemental temperature to vtk
       call vtkoutcelldata(elementtemperatures_vtk, fesim%num_elements, 'Temperatur')
       deallocate(elementtemperatures_vtk)

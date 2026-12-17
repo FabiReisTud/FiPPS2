@@ -1,0 +1,435 @@
+FiPPS2 commit c0e339f - documentation of changed, renamed and deleted files
+==========================================================================
+
+Scope
+-----
+This file documents all 40 modified files, the single rename
+(lsolid20_transformation_matrix.f90 -> lsolid_transformation_matrix.f90)
+and the 3 deleted files in commit c0e339f.  The commit extends FiPPS2 with
+the lower-order lsolid8 solid element and quad4 shell element, their
+contact/temperature/thermal-conduction support, and the corresponding
+input/output and assembly paths.  For each file the changes and the reason
+for them are summarized.  New files are documented separately in
+ai-doc_new-routines.txt.
+
+Modified files
+==============
+
+FiPPS
+  Changed:
+    Binary executable updated (1807968 -> 2221056 bytes); no textual diff.
+  Why:
+    Rebuilt executable containing the new element and solver changes from
+    this commit.
+
+FiPPS2-codeblocks/FiPPS2-codeblocks.cbp
+  Changed:
+    Adds Code::Blocks unit entries for version.include, the new hexa8,
+    lsolid8, quad4, contact, temperature and thermal-conduction source
+    files, quad8_ansatzfunction_x_y_z.f90, lsolid8_transformation_matrix
+    and several existing helper files.  The old
+    lsolid20_transformation_matrix.f90 entry is retained, and entries are
+    added for sol3_get_conduction_matrices.f90, sol3_get_permut_mat.f90
+    and vtkoutmesh_new.f90 even though those files are deleted/renamed in
+    this commit.
+  Why:
+    Keep the Code::Blocks project aware of the newly added source files.
+    Review note: the retained/added entries for deleted or renamed files
+    are stale project metadata.
+
+FiPPS2-codeblocks/FiPPS2-codeblocks.layout
+  Changed:
+    Large IDE layout update recording opened files, active tab, cursor
+    positions, folding state and project/bookmark layout for the modified
+    and new sources.
+  Why:
+    Persist the developer's Code::Blocks session layout after editing the
+    new and modified element files.  No source-code effect.
+
+include/element_typen.f90
+  Changed:
+    Adds the lsolid8_type and quad4_type element data types, lsolid8/quad4
+    element arrays, their MPI datatype/struct layout definitions, broadcast
+    support and deallocation logic.
+  Why:
+    Provide the derived-type storage and MPI communication infrastructure
+    required to store, distribute and free the new 8-node solid and 4-node
+    shell elements.
+
+include/fesimulation_typen.f90
+  Changed:
+    Adds simulation flags is_lsolid8 and is_quad4, temperature and contact
+    flags for the new elements, default initialization, and MPI broadcast
+    handling.
+  Why:
+    Allow the solver to detect whether lsolid8/quad4 elements and their
+    temperature/contact features are present and to keep those flags
+    consistent across MPI ranks.
+
+include/globale_variablen.f90
+  Changed:
+    Adds the global element process-distribution arrays
+    mpi_lsolid8_proc_dist and mpi_quad4_proc_dist.
+  Why:
+    Support MPI partitioning of lsolid8 and quad4 elements across ranks.
+
+include/last_typen.f90
+  Changed:
+    Adds lsolid8temps and quad4temps temperature load arrays to the load
+    data type and frees them during deallocation.
+  Why:
+    Store load-case temperatures for the new element types and release
+    their memory correctly.
+
+include/randbedingung_typen.f90
+  Changed:
+    Adds quad4 and lsolid8 contact data types/entries (node-contact and
+    related structures) and extends deallocation logic for them.
+  Why:
+    Represent and clean up contact definitions for the new 4-node shell
+    and 8-node solid elements.
+
+include/residual_typen.f90
+  Changed:
+    Adds the initstrlsolid8s initial-stress residual array and its
+    allocation/deallocation/free handling.
+  Why:
+    Store layered initial-stress data for lsolid8 elements during
+    nonlinear/multistep calculations and release it on cleanup.
+
+include/thermal_typen.f90
+  Changed:
+    Replaces the fixed nid1..nid8 face-node fields for thermal convection
+    and flux definitions with a node count nnodes and an array nids(8),
+    and updates the corresponding MPI struct layouts.  Also corrects the
+    flux MPI block to reference flux rather than conv.
+  Why:
+    Allow thermal boundary faces with either 4 or 8 nodes (quad4 or quad8)
+    without storing unused fixed node fields, and ensure MPI transfers the
+    correct flux data.
+
+outputLibrary/sol1_output_vtk.f90
+  Changed:
+    Uses allocated element temperature-array counts, guards existing
+    element output blocks by element count, and adds VTK result output for
+    lsolid8 and quad4.  The lsolid8 branch writes mechanical, thermal and
+    total strains, stresses, principal values, reserve factor, critical
+    layer, failure information and elemental total strain energy.  The
+    quad4 branch writes element and nodal strains/stresses, reserve
+    factor, critical layer, failure information and elemental total strain
+    energy using shellResPos.
+  Why:
+    Make VTK post-processing usable for the new element types and prevent
+    invalid output branches when an element array is empty or unallocated.
+
+source/Makefile
+  Changed:
+    Adds object rules for all newly added lsolid8, quad4, hexa8, contact,
+    helper and thermal-conduction sources, and renames the
+    lsolid20_transformation_matrix object rule to
+    lsolid_transformation_matrix.
+  Why:
+    Ensure the new routines are compiled/linked and the renamed shared
+    transformation routine is built under its new name.
+
+source/boundary_spc_control.f90
+  Changed:
+    Includes is_lsolid8 in the solid-element rotational-DOF fixing branch,
+    marks quad4 nodes when checking shell elements, and updates the status
+    message to "Rotationen fuer Solid-Elemente festgesetzt!".
+  Why:
+    Apply solid-element rotational boundary handling to lsolid8 elements
+    as well as lsolid20, and account for quad4 nodes when identifying
+    nodes that belong to shell elements.
+
+source/free_globals.f90
+  Changed:
+    Deallocates the node, beam2, quad8, lsolid20, lsolid8 and quad4
+    process-distribution arrays when they are allocated.
+  Why:
+    Complete global cleanup for the new element distribution arrays and
+    avoid leaks or invalid deallocations.
+
+source/get_node_node_con.f90
+  Changed:
+    Extends node-to-node connectivity construction with lsolid8 and quad4
+    element connectivity.
+  Why:
+    Ensure the new element nodes participate in the solver's node
+    connectivity graph used by boundary/contact and related operations.
+
+source/impc_control.f90
+  Changed:
+    Counts and launches quad4 and lsolid8 node-contact MPCs in addition to
+    the existing element contact paths.
+  Why:
+    Enable contact constraints between nodes and the new shell/solid
+    elements.
+
+source/init_elem_proc_dist.f90
+  Changed:
+    Adds MPI rank distribution for lsolid8 and quad4 elements.
+  Why:
+    Distribute the new element types across MPI processes consistently
+    with the existing lsolid20/quad8 partitioning.
+
+source/init_values.f90
+  Changed:
+    Counts the new element types, tracks the highest load/element LIDs
+    for the new lsolid8 and quad4 temperature arrays, and calls the new
+    element preparation routines.
+  Why:
+    Initialize the new element and temperature bookkeeping before solving
+    and prepare properties/residual storage for lsolid8 and quad4.
+
+source/initstress_loads.f90
+  Changed:
+    Guards the lsolid20 initial-stress loop with an allocated check and
+    adds an lsolid8 path using ncoords8 and initstrvec8.
+  Why:
+    Avoid accessing an unallocated lsolid20 array and generate initial-
+    stress load vectors for lsolid8 elements.
+
+source/input_process_line.f90
+  Changed:
+    Recognizes the new input keywords lsolid8, quad4, lsolid8temp,
+    quad4temp, contact_node_quad4 and contact_node_lsolid8.
+  Why:
+    Parse the new element, temperature and contact definitions from the
+    FEA input files.
+
+source/input_tf.f90
+  Changed:
+    Checks that the temperature keyword does not conflict with lsolid8temp
+    or quad4temp; reads lsolid8temps.fipps, quad4temps.fipps,
+    lsolid8.fipps and quad4.fipps; reads quad4 and lsolid8 node-contact
+    files through new helper readers; and parses thermal convection/flux
+    lines with either 4 or 8 node IDs based on line length, validating the
+    format.  Adds the contact reader helper routines.
+  Why:
+    Add input support for the new element types, their temperature load
+    files and contact definitions, while supporting both quad4/quad8 and
+    lsolid8/lsolid20 thermal boundary face sizes.
+
+source/load_loadvector.f90
+  Changed:
+    Includes the new lsolid8 and quad4 temperature flags when deciding to
+    call temperature_loads.
+  Why:
+    Ensure thermal load vectors for the new element types are assembled.
+
+source/lsolid20_extrapolate_gp_strain.f90
+  Changed:
+    Calls the renamed lsolid_transformation_matrix routine and applies
+    minor whitespace/formatting cleanup.
+  Why:
+    Follow the rename of the shared transformation matrix routine; no
+    functional change to lsolid20 strain extrapolation.
+
+source/lsolid20_extrapolate_gp_stress.f90
+  Changed:
+    Calls the renamed lsolid_transformation_matrix routine and applies
+    minor whitespace/formatting cleanup.
+  Why:
+    Follow the rename of the shared transformation matrix routine; no
+    functional change to lsolid20 stress extrapolation.
+
+source/main.f90
+  Changed:
+    Refreshes lsolid8 properties in the multistep loop alongside lsolid20
+    and restructures the rank-0 property-update section.
+  Why:
+    Keep lsolid8 material/element properties up to date in multistep
+    analyses and preserve correct rank-0-only updates.
+
+source/mat20.f90
+  Changed:
+    Calls the renamed lsolid_transformation_matrix routine and applies
+    minor whitespace/formatting cleanup.
+  Why:
+    Follow the rename of the shared transformation matrix routine; no
+    functional change to material transformation handling.
+
+source/quad8_ansatzfunction_x_y_z.f90
+  Changed:
+    Interface formatting and blank-line cleanup only.
+  Why:
+    Style/consistency cleanup accompanying the new quad4 routine; no
+    functional change.
+
+source/sol1_get_stiffness_matrices.f90
+  Changed:
+    Adds dispatch calls to lsolid8_stiff_control and quad4_stiff_control.
+  Why:
+    Include lsolid8 and quad4 element stiffness contributions in the
+    global stiffness assembly.
+
+source/sol1_output_sab.f90
+  Changed:
+    Allocates and obtains lsolid8 and quad4 temperature arrays, adds
+    reserve-factor output for lsolid8 and quad4 using the new result
+    routines, and updates the corresponding deallocation.
+  Why:
+    Produce reserve-factor results for the new element types and keep
+    temperature handling consistent for output post-processing.
+
+source/sol2_get_geometric_stiffness_matrix.f90
+  Changed:
+    Allocates the new temperature arrays, obtains lsolid8/quad4
+    temperatures, dispatches quad4_geostiff_control and
+    lsolid8_geostiff_control, and deallocates the temporary arrays.
+  Why:
+    Include geometric stiffness contributions for quad4 and lsolid8
+    elements in linearized stability/geometric stiffness analyses.
+
+source/sol3_get_c_mat.f90
+  Changed:
+    Adds interfaces and block-guarded element loops for lsolid20,
+    lsolid8, quad4, quad8 and beam2; adds lsolid8 conduction assembly with
+    2x2 integration points and quad4 conduction assembly with thickness
+    lookup; guards preallocation loops by allocated state; corrects
+    property/error messages; guards access to
+    fesim%randbedingungen%mpcs; and allocates/deallocates s_id_seen for
+    MPC bookkeeping.
+  Why:
+    Assemble the conduction matrix for the new element types and make the
+    routine robust when optional element/MPC arrays are absent.  The
+    s_id_seen and MPC guards are part of this same fix set.
+
+source/sol3_get_q_vec.f90
+  Changed:
+    Replaces fixed nid1..nid8 usage with nnodes/nids, supports 4- and
+    8-node convection/flux faces using quad4_ansatzfunction_xieta or
+    quad8_ansatzfunction_xieta and j_s(...,nnodes), validates unsupported
+    node counts, and adds CHKERRQ error checking.
+  Why:
+    Allow thermal boundary vectors/integrals on both 4-node and 8-node
+    element faces and reject invalid face definitions.
+
+source/temperature_loads.f90
+  Changed:
+    Allocates and initializes the new lsolid8/quad4 temperature arrays,
+    obtains their temperatures, writes the VTK temperature array in the
+    corrected offset order beam2/quad8/quad4/lsolid20/lsolid8, guards
+    element tempload calls by element flags, and calls the lsolid8 and
+    quad4 tempload controls.
+  Why:
+    Assemble temperature loads for the new elements, avoid invalid calls
+    when an element type is absent, and keep the VTK temperature array
+    offsets aligned with the element layout.
+
+source/transform_eg_cmat.f90
+  Changed:
+    Calls the renamed lsolid_transformation_matrix routine and applies
+    formatting cleanup.
+  Why:
+    Follow the shared transformation-matrix rename; no functional change
+    to global element stiffness transformation.
+
+source/transform_eg_strain.f90
+  Changed:
+    Calls the renamed lsolid_transformation_matrix routine and applies
+    formatting cleanup.
+  Why:
+    Follow the shared transformation-matrix rename; no functional change
+    to strain transformation.
+
+source/transform_eg_stress.f90
+  Changed:
+    Calls the renamed lsolid_transformation_matrix routine and applies
+    formatting cleanup.
+  Why:
+    Follow the shared transformation-matrix rename; no functional change
+    to stress transformation.
+
+source/vtkoutelemcoord.f90
+  Changed:
+    Computes lsolid8 element coordinate systems using the hexa8 shape
+    functions and computes quad4 coordinate systems directly from the
+    corner nodes.
+  Why:
+    Provide correct element-coordinate data for the new element types in
+    VTK output.
+
+source/vtkoutelementprop.f90
+  Changed:
+    Outputs property IDs for lsolid8 and quad4 elements.
+  Why:
+    Include property identification for the new elements in VTK output.
+
+source/vtkoutmesh.f90
+  Changed:
+    Writes lsolid8 cells as VTK cell type 12 (hexahedron) and quad4 cells
+    as VTK cell type 9 (quad), and updates cell counts and VTK data
+    counts accordingly.
+  Why:
+    Include the new element meshes in VTK output with the correct VTK
+    topology types.
+
+source/writeinput.f90
+  Changed:
+    Writes the Lsolid8, Lsolid8Temp and Quad4Temp input sections.  No
+    Quad4 element block is written by this change.
+  Why:
+    Support writing input sections for lsolid8 elements/temperatures and
+    quad4 temperatures.  Review note: quad4 element writing is not added
+    in this routine.
+
+Renamed file
+============
+
+source/lsolid20_transformation_matrix.f90 -> source/lsolid_transformation_matrix.f90 (R097)
+  Changed:
+    Renamed the transformation-matrix routine so its name no longer
+    implies lsolid20-only use (97% similarity, same core implementation).
+    Callers in the lsolid20 extrapolation routines, mat20, the
+    transform_eg_* routines and the new lsolid8 routines now call the
+    shared lsolid_transformation_matrix routine; source/Makefile and the
+    Code::Blocks project add the new name.
+  Why:
+    Share one solid-element transformation-matrix routine between
+    lsolid20 and the new lower-order lsolid8 element.  Review note:
+    FiPPS2-codeblocks.cbp still contains the old lsolid20_transformation_
+    matrix.f90 entry.
+
+Deleted files
+=============
+
+source/sol3_get_conduction_matrices.f90
+  Deleted:
+    Legacy control routine for obtaining the global conduction matrix
+    from the different elements and their conduction matrices.  It had no
+    active references in the pre-commit build/source tree; the active
+    conduction assembly path is sol3_get_c_mat.f90, which was extended in
+    this commit.
+  Why:
+    Remove an obsolete/unused duplicate conduction-matrix control routine.
+
+source/sol3_get_permut_mat.f90
+  Deleted:
+    Legacy thermal-matrix permutation helper.  It had no active references
+    in the pre-commit build/source tree.
+  Why:
+    Remove unused legacy thermal permutation code as part of the thermal
+    matrix cleanup.
+
+source/vtkoutmesh_new.f90
+  Deleted:
+    Legacy alternative VTK mesh writer.  It had no active references in
+    the pre-commit build/source tree; the active source/vtkoutmesh.f90 is
+    retained and was extended for lsolid8/quad4 output.
+  Why:
+    Remove a stale duplicate mesh-writer implementation and keep a single
+    maintained VTK mesh output path.
+
+Cross-file review observations
+==============================
+- FiPPS2-codeblocks/FiPPS2-codeblocks.cbp contains entries for files that
+  are deleted or renamed by this commit; this is project metadata only.
+- writeinput.f90 writes new lsolid8/quad4 temperature sections and an
+  Lsolid8 element section, but no Quad4 element section.
+- Some modified assembly/output routines still allocate temperature arrays
+  using existing element sizes (for example beam2/quad8-style
+  unconditional size expressions) rather than guarding every new element
+  flag; this is noted as a potential robustness follow-up, not changed by
+  this documentation review.

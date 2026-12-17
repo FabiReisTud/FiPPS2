@@ -1,0 +1,536 @@
+FiPPS2 commit c0e339f - documentation of new routines
+=====================================================
+
+Scope
+-----
+This file documents all 47 files added by commit c0e339f.  The new code
+introduces the lower-order 8-node solid element (lsolid8), the lower-order
+4-node shell element (quad4), their contact/temperature helpers, and their
+thermal conduction routines.  For each routine the functionality is
+described and the functional deviations from the corresponding higher-order
+routine are listed.  The reference routines are the lsolid20 routines for
+lsolid8, the quad8 routines for quad4, and sol3_tsolid20_cond /
+sol3_tshell8_cond for the thermal conduction routines.
+
+The commit also renames lsolid20_transformation_matrix.f90 to the shared
+lsolid_transformation_matrix.f90; that rename is documented in
+ai-doc_changed-routines.txt.  The lsolid8 and quad4 routines below call the
+renamed shared routine where applicable.
+
+Added files grouped by family
+=============================
+
+1. Shared 8-node hexahedral shape functions and temperature readers
+------------------------------------------------------------------
+
+source/hexa8_shapefunctions_xi_eta_zeta.f90
+  Function:
+    Evaluates the trilinear shape functions and their first derivatives
+    with respect to the natural coordinates xi, eta and zeta for an
+    8-node hexahedral solid element.  Results are returned through optional
+    Ni, dNidxi, dNideta and dNidzeta arguments.
+  Deviation vs hexa20:
+    Uses the 8 corner-node trilinear formulation only; there are no
+    mid-side shape functions or derivatives.  All argument arrays have
+    length 8 instead of 20.  The corner-node ordering is compatible with
+    the hexa20 corner nodes.
+
+source/hexa8_shapefunctions_x_y_z.f90
+  Function:
+    Converts the natural-coordinate derivatives from the hexa8 shape
+    functions into global Cartesian derivatives and returns the Jacobian
+    matrix and its determinant for an 8-node hexahedral element.
+  Deviation vs hexa20:
+    Same global-derivative/Jacobian algorithm as the hexa20 routine, but
+    with 8 nodes, 8 shape-function entries and no mid-side contributions.
+    Node-coordinate and derivative arrays are dimensioned (8, ...).
+
+source/get_lsolid8_temperatures.f90
+  Function:
+    Determines the temperature assigned to each lsolid8 element for a
+    requested load case.  It locates the load-case reference temperature
+    (eid = 0) and subtracts it from the element-specific temperature
+    entries before filling the element temperature array.
+  Deviation vs get_lsolid20_temperatures:
+    Scans fesim%elemente%lsolid8s to map each load-case eid to the
+    lsolid8 array index instead of directly indexing the element array
+    by eid.  Otherwise the reference-temperature and load-case matching
+    logic is the same as for lsolid20.
+
+source/get_quad4_temperatures.f90
+  Function:
+    Determines the temperature assigned to each quad4 element for a
+    requested load case, including subtraction of the load-case reference
+    temperature.
+  Deviation vs get_quad8_temperatures:
+    Scans fesim%elemente%quad4s to map eid to the quad4 array index rather
+    than relying on direct eid indexing.  The load-case matching and
+    temperature-offset logic is otherwise equivalent to the quad8 reader.
+
+2. Lsolid8 contact routines
+---------------------------
+
+source/impc_contact_lsolid8_naturalcoordinates.f90
+  Function:
+    Computes the natural coordinates (xi, eta, zeta) of a contact point
+    on an 8-node lsolid8 element by solving the local surface/volume
+    geometry equations with the hexa8 shape functions, Jacobian and its
+    inverse.
+  Deviation vs impc_contact_lsolid20_naturalcoordinates:
+    Lower-order 8-node adaptation of the same Newton/coordinate-projection
+    logic.  Uses hexa8 shape functions, (8,3) node coordinates, 8 shape
+    values and 8-entry derivative arrays instead of the 20-node lsolid20
+    data.  Routine and interface names are lsolid8-specific; no change to
+    the projection algorithm itself.
+
+source/impc_contact_node_lsolid8.f90
+  Function:
+    Builds the node-to-lsolid8 contact MPC contributions for a node that
+    contacts an 8-node solid element.  It evaluates the hexa8 shape
+    functions at the contact natural coordinates, computes the local nodal
+    transformation matrices and assembles the contact factors for the
+    8 element nodes.
+  Deviation vs impc_contact_node_lsolid20:
+    Equivalent contact logic with 8 nodes instead of 20: node_coords is
+    (8,3), Ni has 8 entries, transMat is (3,3,8), and nodeHasLocalCoord
+    has length 8.  The lsolid20 routine's extra local-coordinate variable
+    nc is not carried over; remaining differences are naming and
+    dimensions.
+
+source/impc_contact_node_quad4.f90
+  Function:
+    Builds the node-to-quad4 contact MPC factors using the four corner
+    nodes of a quad4 shell element, the quad4 bilinear shape functions
+    and the local nodal coordinate transformations.
+  Deviation vs impc_contact_node_quad8:
+    Lower-order 4-node counterpart: 4 node coordinates, 4 shape values,
+    (4,3,3) transformation data and factors for 12 nodal DOFs instead of
+    the quad8 8-node data.  The contact-node constraint construction is
+    the same as the quad8 routine.
+
+source/impc_contact_quad4_pointprojection.f90
+  Function:
+    Projects a spatial point onto a quad4 element surface and returns the
+    in-plane natural coordinates using a Newton iteration with clamping
+    to the element boundary.  It uses the quad4 shape functions and
+    Jacobian at the current natural position.
+  Deviation vs impc_contact_quad8_pointprojection:
+    Four-node/quad4 adaptation with 4 shape-function values and 4 node
+    coordinates.  The Newton iteration, convergence controls and
+    boundary clamping behavior are retained from the quad8 routine.
+    Only element order, array sizes and names differ.
+
+3. Lsolid8 element routines
+---------------------------
+
+source/lsolid8_eps_th.f90
+  Function:
+    Computes the thermal strain vector at an integration point of an
+    lsolid8 element from the thermal expansion coefficients and the
+    interpolated nodal temperatures.
+  Deviation vs lsolid20_eps_th:
+    Calls hexa8_shapefunctions_xi_eta_zeta rather than the hexa20 version;
+    therefore only the 8 corner shape values contribute.  The thermal
+    strain expression and integration-point handling are otherwise the
+    same as for lsolid20.
+
+source/lsolid8_extrapolate_gp_strain.f90
+  Function:
+    Extrapolates integration-point strains of an lsolid8 element to the
+    requested result positions/nodes for post-processing.
+  Deviation vs lsolid20_extrapolate_gp_strain:
+    Uses hexa8 global shape-function derivatives and the shared renamed
+    lsolid_transformation_matrix routine.  The lsolid20-specific mid-side
+    and higher-order processing is removed, and the routine operates on
+    8 nodes.  Remaining extrapolation logic is the lower-order equivalent.
+
+source/lsolid8_extrapolate_gp_stress.f90
+  Function:
+    Extrapolates integration-point stresses of an lsolid8 element to the
+    requested result positions/nodes.
+  Deviation vs lsolid20_extrapolate_gp_stress:
+    Same lower-order adaptation as the strain version: hexa8 shape
+    functions, 8-node dimensions, renamed shared transformation matrix
+    and removal of higher-order-only code.  The stress extrapolation
+    method matches the lsolid20 routine.
+
+source/lsolid8_geostiff.f90
+  Function:
+    Computes the 24x24 element geometric stiffness matrix of an 8-node
+    lsolid8 element, including the effects of layerwise material
+    properties, element coordinates, temperatures/thermal data and
+    initial stress as passed by its control routine.
+  Deviation vs lsolid20_geostiff:
+    Lower-order reduction to 8 hexahedral nodes and 24 DOFs
+    (3 translations per node); uses hexa8_shapefunctions_x_y_z and a
+    24x24 QUADX_Kg instead of the 120x120 lsolid20 matrix.  The geometric
+    stiffness algorithm is the same, lowered to the 8-node element.
+
+source/lsolid8_geostiff_control.f90
+  Function:
+    Controls computation of the geometric stiffness contributions for all
+    lsolid8 elements assigned to the current MPI rank and assembles them
+    into the global AA block.
+  Deviation vs lsolid20_geostiff_control:
+    Uses a 48x48 local workspace instead of 120x120, declares rank/ierr,
+    initializes ath_lay to zero, and loads the thermal expansion data only
+    when is_temperature or is_lsolid8temp is active.  Initial-stress data
+    comes from fesim%residuals%initstrlsolid8s instead of initstr20s.
+    The element loop, partitioning and global-assembly flow are otherwise
+    the same as in the lsolid20 control.
+
+source/lsolid8_initstressvec.f90
+  Function:
+    Builds the initial-stress vector at an integration point of an
+    lsolid8 element from the stored layered initial-stress residual data.
+  Deviation vs lsolid20_initstressvec:
+    Reads fesim%residuals%initstrlsolid8s instead of initstr20s and uses
+    the lower-order 8-node/24-DOF dimensions and naming.  The vector
+    construction and layer/point indexing are otherwise equivalent.
+
+source/lsolid8_prepareProperties.f90
+  Function:
+    Prepares lsolid8 element/property data and allocates the layered
+    initial-stress residual storage needed for multistep analyses.
+  Deviation vs lsolid20_prepareProperties:
+    Guards the multistep residual allocation with
+    allocated(fesim%elemente%lsolid8s), initializes the lsolid8 residual
+    array initstrlsolid8s (rather than initstr20s), and uses 8-node solid
+    geometry.  The remainder of the property preparation follows the
+    lsolid20 implementation.
+
+source/lsolid8_results_elem_lay.f90
+  Function:
+    Computes layerwise element results for lsolid8 (strains, stresses,
+    reserve factors, critical layer and failure information).
+  Deviation vs lsolid20_results_elem_lay:
+    Dimensions the temperature argument by size(fesim%elemente%lsolid8s,1),
+    initializes err_code and ath_lay, accesses initstrlsolid8s, and uses
+    8 nodes instead of 20.  The layer/result evaluation sequence is the
+    same as the lsolid20 routine.
+
+source/lsolid8_stiff.f90
+  Function:
+    Computes the 24x24 element stiffness matrix of an 8-node lsolid8
+    element through layerwise integration, using the hexa8 strain-
+    displacement matrix and material/thermal/initial-stress data.
+  Deviation vs lsolid20_stiff:
+    Lower-order 8-node/24-DOF implementation using hexa8 shape functions
+    and 24x24 matrices instead of 120x120 matrices.  Uses the renamed
+    shared lsolid_transformation_matrix routine and removes the commented
+    lsolid20 sign-switch logic.  The integration and material handling
+    otherwise match the lsolid20 routine.
+
+source/lsolid8_stiff_control.f90
+  Function:
+    Loops over the lsolid8 elements owned by the current MPI rank,
+    prepares local properties and calls the element stiffness routine to
+    assemble the global stiffness matrix.
+  Deviation vs lsolid20_stiff_control:
+    Uses a 48x48 local workspace instead of 120x120 and 8-node element
+    coordinates/DOFs (24 per element instead of 60).  The distribution,
+    progress-output and assembly control logic is the same as for
+    lsolid20.
+
+source/lsolid8_strainEnergy.f90
+  Function:
+    Computes the total strain energy of an lsolid8 element by integrating
+    the strain/stress energy over the element layers and integration
+    points, including thermal and initial-stress contributions.
+  Deviation vs lsolid20_strainEnergy:
+    Uses 8 nodes, 24 DOFs, hexa8 shape functions and the
+    initstrlsolid8s residual array.  The energy integration formula is
+    the lower-order equivalent of the lsolid20 implementation.
+
+source/lsolid8_strainEnergy_control.f90
+  Function:
+    Controls the total-strain-energy calculation over all lsolid8
+    elements and stores the elemental energy in the global tse array.
+  Deviation vs lsolid20_strainEnergy_control:
+    No functional deviation other than the 8-node/lsolid8 naming,
+    dimensions and residual/data references required by the lower-order
+    element.  The control flow is a direct adaptation of the lsolid20
+    routine.
+
+source/lsolid8_strain_displ_matrix.f90
+  Function:
+    Forms the strain-displacement matrix for an 8-node lsolid8 element at
+    a given natural coordinate using hexa8 global shape-function
+    derivatives and the Jacobian.
+  Deviation vs lsolid20_strain_displ_matrix:
+    Calls hexa8_shapefunctions_x_y_z and produces the 24x6 matrix for the
+    8-node/24-DOF element instead of the 20-node/60-DOF matrix.  The
+    strain-displacement assembly is otherwise identical.
+
+source/lsolid8_strains_stresses.f90
+  Function:
+    Evaluates nodal and elemental strains, mechanical/thermal strains and
+    stresses for lsolid8 elements, including layerwise initial-stress
+    updates and result averaging.
+  Deviation vs lsolid20_strains_stresses:
+    Initializes the nodal strain/stress arrays and ntemps, computes the
+    element mean values outside the layer loop, removes the lsolid20
+    mid-side node interpolation loop, and uses 8 nodes plus the
+    initstrlsolid8s residual array.  These changes adapt the routine to
+    the corner-node-only lsolid8 element.
+
+source/lsolid8_temploadvec.f90
+  Function:
+    Computes the 24-entry thermal load vector of an lsolid8 element from
+    the nodal temperatures, thermal expansion coefficients and hexa8
+    strain-displacement matrix.
+  Deviation vs lsolid20_temploadvec:
+    Lower-order 8-node/24-DOF and hexa8 implementation; otherwise the
+    same thermal-load integration as the lsolid20 routine.
+
+source/lsolid8_temploadvec_control.f90
+  Function:
+    Loops over lsolid8 elements, obtains their nodal temperatures and
+    accumulates the element thermal load vectors into the global load
+    vector.
+  Deviation vs lsolid20_temploadvec_control:
+    Moves the ntemps = 0 initialization before the temperature branch so
+    ntemps is always initialized even when no lsolid8 temperature load is
+    active.  Uses 8 nodes and lsolid8 names/data; the remaining control
+    logic follows the lsolid20 routine.
+
+source/sol3_tlsolid8_cond.f90
+  Function:
+    Computes the 8x8 element thermal conduction matrix for an lsolid8
+    element using a fixed 2x2x2 Gauss integration over the element and
+    temperature-dependent conductivity data from the finite-element
+    simulation.
+  Deviation vs sol3_tsolid20_cond:
+    Uses 8 nodes and an 8x8 conduction matrix.  It recomputes the hexa8
+    shape functions internally instead of receiving N/Ni from the caller,
+    ignores the int_pid argument (kept for interface compatibility), and
+    performs no layerwise integration over actual layer thicknesses.
+    It retains temperature-dependent conductivity and negative-detJac
+    error reporting.
+
+4. Quad4 geometric, interpolation and temperature routines
+----------------------------------------------------------
+
+source/quad4_ansatzfunction_xieta.f90
+  Function:
+    Evaluates the four bilinear shape functions of a quad4 shell element
+    and their first and second derivatives with respect to xi and eta.
+  Deviation vs quad8_ansatzfunction_xieta:
+    Bilinear 4-node formulation instead of the 8-node serendipity
+    quadratic formulation: Ni and derivative arrays have 4 entries, pure
+    second derivatives are zero and the cross derivative has the constant
+    bilinear value.  There are no mid-side node shape functions.
+
+source/quad4_ansatzfunction_x_y_z.f90
+  Function:
+    Converts quad4 natural-coordinate shape-function derivatives into
+    global x/y/z derivatives and returns the Jacobian, determinant and
+    local area factor for a 4-node shell.
+  Deviation vs quad8_ansatzfunction_x_y_z:
+    Uses 4 node coordinates and 4 shape values instead of 8, and loops
+    over 1..4.  The Jacobian/pseudoinverse logic is the same as in the
+    quad8 routine.
+
+source/quad4_area.f90
+  Function:
+    Computes the reference surface area of a quad4 element by 2x2 Gauss
+    quadrature over the bilinear shape functions.
+  Deviation vs quad8_area:
+    4-node geometry and sums over 1..4.  The number of in-plane Gauss
+    points is hard-coded as 2x2 and integration_points_2d is called with
+    order 2, whereas quad8_area uses nip_quad8.
+
+source/quad4_bmat.f90
+  Function:
+    Forms the 24x6 shell strain-displacement B matrix at an integration
+    point for a quad4 element, including the nodal transformation of
+    rotations into displacement contributions and thickness offset zeta.
+  Deviation vs quad8_bmat:
+    Uses 4 nodes, (4,3) node coordinates, (4,3,3) node transformation
+    matrices and a 24x6 B matrix.  The implementation is rewritten using
+    a generic permutation/index loop p(6,3) to generate the strain rows,
+    instead of the quad8 explicit construction, while preserving the
+    same kinematic mapping.
+
+source/quad4_ip_coordsys.f90
+  Function:
+    Evaluates the local coordinate system/nodal transformation at a quad4
+    integration point from the element coordinates and natural position.
+  Deviation vs quad8_ip_coordsys:
+    Four-node shape functions and 4x... geometry arrays, with no unused
+    integration_schemes import.  The local-coordinate-system construction
+    is the lower-order equivalent of the quad8 routine.
+
+source/quad4_normals.f90
+  Function:
+    Computes the normals and local-to-global transformation matrices at
+    the four corner nodes of a quad4 shell element.
+  Deviation vs quad8_normals:
+    Only the 4 corner nodes are evaluated; xi_n/eta_n, normalVec,
+    nodeTransMat and nodeTransMat2 are dimensioned for 4 nodes, and
+    coordinate sums run over 1..4.  The midside-node sampling of quad8 is
+    removed.
+
+source/quad4_prepareProperties.f90
+  Function:
+    Prepares quad4 element and material properties for later stiffness,
+    thermal and result calculations, including element geometry and
+    property-index bookkeeping.
+  Deviation vs quad8_prepareproperties:
+    Uses the lower-order 4-node shell geometry and quad4 property arrays,
+    and guards the property-array allocations with allocated(...) checks.
+    The routine is a restructured quad4-specific preparation routine
+    rather than a literal line-by-line copy of the quad8 preparation.
+
+source/quad4_result_extrapolation_transform.f90
+  Function:
+    Returns the transformation matrix that extrapolates in-plane
+    integration-point results to the 4 corner nodes of a quad4 element.
+  Deviation vs quad8_result_extrapolation_transform:
+    The output Transform has 4 rows (one per corner node) instead of 8,
+    and only the corner-node coefficients are retained.  The 2x2
+    integration-point coefficient logic is otherwise adapted from the
+    quad8 routine.
+
+5. Quad4 mechanical, result and thermal routines
+-----------------------------------------------
+
+source/quad4_results_elem.f90
+  Function:
+    Computes element-level quad4 strains, stresses, reserve factor,
+    critical layer and failure type for the requested result position
+    and layer.
+  Deviation vs quad8_results_elem:
+    Uses 4 nodes/24 DOFs and quad4-specific property, shape-function and
+    result arrays.  Initializes noStressResults inside the element loop.
+    Otherwise the element result logic mirrors the quad8 routine.
+
+source/quad4_results_elem_lay.f90
+  Function:
+    Computes layerwise quad4 results (strain, stress, reserve factor and
+    failure data) using layered composite material properties and thermal
+    data.
+  Deviation vs quad8_results_elem_lay:
+    Four-node/24-DOF geometry and arrays.  For composite layers it
+    explicitly zeroes athTemp(3) and athTemp(5:6) before use; the quad8
+    routine does not contain that explicit reset.  The remaining result
+    evaluation is the lower-order equivalent.
+
+source/quad4_results_node.f90
+  Function:
+    Computes nodal quad4 strains and stresses (including principal values
+    and intensity) for the requested position/layer.
+  Deviation vs quad8_results_node:
+    Uses 4 nodes/24 DOFs.  Corrects the layer selection condition from
+    iLay .gt. 1 to iLay .gt. 0 so layer 1 results are handled, fixes the
+    inconsistent nodeNumbers/nodenumbers spelling, removes the unused
+    prestress array, and guards deallocations.  The nodal averaging logic
+    is otherwise the quad4 counterpart of the quad8 routine.
+
+source/quad4_geostiff.f90
+  Function:
+    Computes the 24x24 geometric stiffness matrix of a quad4 shell
+    element with layered material data, thermal expansion and temperature
+    fields.
+  Deviation vs quad8_geostiff:
+    4 nodes/24 DOFs, quad4 shape functions, (4,3) coordinates and a
+    24x24 matrix instead of 48x48.  The layer and integration-point
+    algorithm is the same as the quad8 version, lowered to quad4.
+
+source/quad4_geostiff_control.f90
+  Function:
+    Loops over quad4 elements, computes their geometric stiffness
+    matrices and assembles the AA contribution into KgaaS.  Its signature
+    is (fesim, dispg, ntemps, etemps, KgaaS).
+  Deviation vs quad8_geostiff_control:
+    Uses a 24x24 local workspace, 4-node coordinates, 24 DOFs and quad4
+    element distribution/assembly.  The control flow matches the quad8
+    control and its call in sol2_get_geometric_stiffness_matrix.
+
+source/quad4_ip_strain.f90
+  Function:
+    Computes the strain vector at in-plane integration points of a quad4
+    shell element for a given through-thickness coordinate zeta,
+    including mechanical and thermal strain parts.
+  Deviation vs quad8_ip_strain:
+    4 nodes, 24-DOF displacement vector, (4,3) coordinates, (4,3,3)
+    local transformations and 24x6 B matrix; quad4 shape functions replace
+    the quad8 functions.  The integration-point strain construction is
+    otherwise the same.
+
+source/quad4_mpc_factors.f90
+  Function:
+    Computes the MPC interpolation factors for a quad4 shell element in
+    terms of its 4 corner nodes and their local coordinate systems.
+  Deviation vs quad8_mpc_factors:
+    Four-node corner-only factors with dimensions (3,12); quad4 shape
+    functions and simplified transformation-matrix construction.  The
+    mid-side nodes and 8-node factor arrays of quad8 are absent.
+
+source/quad4_stiff.f90
+  Function:
+    Computes the 24x24 element stiffness matrix of a quad4 shell element
+    by layerwise integration of the quad4 B matrix and transformed
+    material stiffness, plus the shell penalty contribution.
+  Deviation vs quad8_stiff:
+    Uses 4 nodes/24 DOFs, 24x24 stiffness matrices and a 12x12 penalty
+    block applied to rows/columns 13:24 (instead of the quad8 24x24
+    penalty block in 48x48 matrices).  Integration and material logic are
+    the same as quad8 otherwise.
+
+source/quad4_stiff_control.f90
+  Function:
+    Loops over the quad4 elements assigned to the current MPI rank, sets
+    up material/geometric data and assembles the element stiffness into
+    KaaS.
+  Deviation vs quad8_stiff_control:
+    Uses 4-node coordinates, 24x24 local stiffness and assembles 4-node
+    connectivity; the remaining partitioning, property handling and
+    assembly logic mirrors the quad8 control.
+
+source/quad4_strainEnergy.f90
+  Function:
+    Computes the total strain energy of a quad4 element over its layer
+    and integration points, including thermal and mechanical strain
+    contributions.
+  Deviation vs quad8_strainEnergy:
+    Four-node/24-DOF geometry and quad4 shape functions/matrix sizes,
+    with the same energy integration formula as the quad8 routine.
+
+source/quad4_strainEnergy_control.f90
+  Function:
+    Loops over quad4 elements, computes their total strain energy and
+    stores it in tse.
+  Deviation vs quad8_strainEnergy_control:
+    Initializes tse and the per-element quad4_tse to zero before
+    accumulation, and uses 4 nodes/24 DOFs and quad4 data.  The loop and
+    property dispatch follow the quad8 control.
+
+source/quad4_temploadvec_control.f90
+  Function:
+    Loops over quad4 elements, obtains nodal/elemental temperatures and
+    adds the element thermal load vectors to the global load vector.
+  Deviation vs quad8_temploadvec_control:
+    Uses 4 node coordinates, 4 nodal temperatures and a 24-entry element
+    temperature load vector.  Otherwise the temperature selection and
+    load-vector assembly follow the quad8 control.
+
+source/quad4s_temploadvec.f90
+  Function:
+    Computes the 24-entry thermal load vector of a quad4 shell element
+    from nodal temperatures, thermal expansion and the quad4 B matrix.
+  Deviation vs quad8s_temploadvec:
+    Four-node/24-DOF and quad4 shape-function adaptation of the same
+    thermal-load integration; no mid-side-node contributions.
+
+source/sol3_tquad4_cond.f90
+  Function:
+    Computes the 4x4 element thermal conduction matrix for a quad4 shell
+    element using caller-provided integration points/weights and quad4
+    shape functions and derivatives, including the shell thickness factor.
+  Deviation vs sol3_tshell8_cond:
+    Uses 4 nodes and a 4x4 conduction matrix with quad4 shape functions
+    instead of the 8-node shell8 implementation.  The routine keeps
+    caller-provided integration points/weights and Ni, treats fesim as
+    intent(inout), mirrors c_elem symmetrically, and does not include the
+    negative-detJac check present in the shell8/solid conduction routine.
