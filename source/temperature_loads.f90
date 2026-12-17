@@ -75,7 +75,9 @@ use fesimulation_typen
  double precision                                :: nodal_temperatures(fesim%num_nodes)
  double precision                                :: beam2_temperatures(size(fesim%elemente%beam2s,1))
  double precision                                :: quad8_temperatures(size(fesim%elemente%quad8s,1))
+ double precision                                :: quad4_temperatures(size(fesim%elemente%quad4s,1))
  double precision                                :: lsolid20_temperatures(size(fesim%elemente%lsolid20s,1))
+ double precision                                :: lsolid8_temperatures(size(fesim%elemente%lsolid8s,1))
  double precision, dimension(:), allocatable     :: elementtemperatures_vtk
  integer                                         :: eid_offset
  integer                                         :: ii
@@ -92,6 +94,8 @@ use fesimulation_typen
   beam2_temperatures(:)    = 0.d0
   quad8_temperatures(:)    = 0.d0
   lsolid20_temperatures(:) = 0.d0
+  lsolid8_temperatures(:)   = 0.d0
+  quad4_temperatures(:)   = 0.d0
 
   ! Get nodal temperature at every node
   if (fesim%is_temperature .eqv. .true.) then
@@ -106,26 +110,39 @@ use fesimulation_typen
 !
   ! Get elemental temperatures at lsolid20 elements
   if (fesim%is_lsolid20temp .eqv. .true.) call get_lsolid20_temperatures(fesim, lcID, lsolid20_temperatures)
+  ! Get elemental temperatures at lsolid8 elements
+  if (fesim%is_lsolid8temp .eqv. .true.) call get_lsolid8_temperatures(fesim, lcID, lsolid8_temperatures)
+  ! Get elemental temperatures at quad4 elements
+  if (fesim%is_quad4temp .eqv. .true.) call get_quad4_temperatures(fesim, lcID, quad4_temperatures)
 !
   ! Write elemental temperatures to vtk file
-  if ((fesim%is_beam2temp .eqv. .true.) .or. (fesim%is_quad8temp .eqv. .true.) .or. (fesim%is_lsolid20temp .eqv. .true.)) then
+  if ((fesim%is_beam2temp .eqv. .true.) .or. (fesim%is_quad8temp .eqv. .true.) .or. (fesim%is_lsolid20temp .eqv. .true.) .or. (fesim%is_lsolid8temp .eqv. .true.) .or. (fesim%is_quad4temp .eqv. .true.)) then
     if (fesim%ausgabe%outputVTK .eqv. .true.) then
       allocate(elementtemperatures_vtk(fesim%num_elements))
+      ! Beam2s
       elementtemperatures_vtk(1:size(fesim%elemente%beam2s,1)) = beam2_temperatures(:)
       eid_offset = size(fesim%elemente%beam2s,1)
+      ! Quad8s
       elementtemperatures_vtk(1+eid_offset:eid_offset+size(fesim%elemente%quad8s,1)) = quad8_temperatures(:)
       eid_offset = eid_offset + size(fesim%elemente%quad8s,1)
+      ! Quad4s
+      elementtemperatures_vtk(1+eid_offset:eid_offset+size(fesim%elemente%quad4s,1)) = quad4_temperatures(:)
+      eid_offset = eid_offset + size(fesim%elemente%quad4s,1)
+      ! Lsolid20s
       elementtemperatures_vtk(1+eid_offset:eid_offset+size(fesim%elemente%lsolid20s,1)) = lsolid20_temperatures(:)
+      eid_offset = eid_offset + size(fesim%elemente%lsolid20s,1)
+      ! Lsolid8s
+      elementtemperatures_vtk(1+eid_offset:eid_offset+size(fesim%elemente%lsolid8s,1)) = lsolid8_temperatures(:)
       ! Write elemental temperature to vtk
       call vtkoutcelldata(elementtemperatures_vtk, fesim%num_elements, 'Temperatur')
       deallocate(elementtemperatures_vtk)
     end if
   end if
 
-  call beam2_temploadvec_control(fesim, lvec, pos, nodal_temperatures, beam2_temperatures)
-
-  call quad8_temploadvec_control(fesim, lvec, pos, nodal_temperatures, quad8_temperatures)
-
-  call lsolid20_temploadvec_control(fesim, lvec, pos, nodal_temperatures, lsolid20_temperatures)
+  if (fesim%is_beam2) call beam2_temploadvec_control(fesim, lvec, pos, nodal_temperatures, beam2_temperatures)
+  if (fesim%is_quad8) call quad8_temploadvec_control(fesim, lvec, pos, nodal_temperatures, quad8_temperatures)
+  if (fesim%is_lsolid20) call lsolid20_temploadvec_control(fesim, lvec, pos, nodal_temperatures, lsolid20_temperatures)
+  if (fesim%is_lsolid8) call lsolid8_temploadvec_control(fesim, lvec, pos, nodal_temperatures, lsolid8_temperatures)
+  if (fesim%is_quad4) call quad4_temploadvec_control(fesim, lvec, pos, nodal_temperatures, quad4_temperatures)
 
 end subroutine temperature_loads

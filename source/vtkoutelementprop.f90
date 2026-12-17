@@ -100,6 +100,20 @@ SUBROUTINE vtkoutelementprop(fesim)
     END DO
     offset = offset + size(fesim%elemente%lsolid20s,1)
   END IF
+
+  IF (ALLOCATED(fesim%elemente%lsolid8s) .EQ. .TRUE.) THEN
+    DO ii = 1, size(fesim%elemente%lsolid8s,1)
+      cdata(offset + ii) = fesim%elemente%lsolid8s(ii)%pid
+    END DO
+    offset = offset + size(fesim%elemente%lsolid8s,1)
+  END IF
+
+  IF (ALLOCATED(fesim%elemente%quad4s) .EQ. .TRUE.) THEN
+    DO ii = 1, size(fesim%elemente%quad4s,1)
+      cdata(offset + ii) = fesim%elemente%quad4s(ii)%pid
+    END DO
+    offset = offset + size(fesim%elemente%quad4s,1)
+  END IF
   
   CALL vtkoutcelldata_int(cdata, fesim%num_elements, 'Property-ID                   ')
   

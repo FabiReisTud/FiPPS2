@@ -46,6 +46,8 @@ integer, allocatable, dimension(:)  :: mpi_node_proc_dist
 integer, allocatable, dimension(:)  :: mpi_beam2_proc_dist
 integer, allocatable, dimension(:)  :: mpi_quad8_proc_dist
 integer, allocatable, dimension(:)  :: mpi_lsolid20_proc_dist
+integer, allocatable, dimension(:)  :: mpi_lsolid8_proc_dist
+integer, allocatable, dimension(:)  :: mpi_quad4_proc_dist
 
 ! =================================================================================================
 !

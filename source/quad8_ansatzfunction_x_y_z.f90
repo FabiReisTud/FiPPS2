@@ -34,7 +34,10 @@ subroutine quad8_ansatzfunction_x_y_z(xi,eta,node_coordinates,dNidx,dNidy,dNidz,
 ! =================================================================================================
 ! use
 !
-interface
+! =================================================================================================
+!
+! Interfaces
+    interface
     subroutine quad8_ansatzfunction_xieta(xi, eta, Ni, dNidxi, dNideta, d2Nidxi2, d2Nidxideta, d2Nidetadxi, d2Nideta2)
       double precision, intent(in)                                  :: xi
       double precision, intent(in)                                  :: eta
@@ -47,7 +50,7 @@ interface
       double precision, dimension(8), optional, intent(out)         :: d2Nideta2
     end subroutine quad8_ansatzfunction_xieta
 end interface
-
+! =================================================================================================
 !
 ! Data types
 !

@@ -328,6 +328,9 @@
 		<Unit filename="../include/vec_func.f90">
 			<Option target="default" />
 		</Unit>
+		<Unit filename="../include/version.include">
+			<Option target="default" />
+		</Unit>
 		<Unit filename="../include/vtk_variablen.f90">
 			<Option target="default" />
 		</Unit>
@@ -383,6 +386,9 @@
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/beam2_shape_functions.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/beam2_shape_functions_x_y_z.f90">
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/beam2_stiff.f90">
@@ -442,10 +448,16 @@
 		<Unit filename="../source/get_lsolid20_temperatures.f90">
 			<Option target="default" />
 		</Unit>
+		<Unit filename="../source/get_lsolid8_temperatures.f90">
+			<Option target="default" />
+		</Unit>
 		<Unit filename="../source/get_node_node_con.f90">
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/get_node_temperatures.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/get_quad4_temperatures.f90">
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/get_quad8_temperatures.f90">
@@ -460,7 +472,16 @@
 		<Unit filename="../source/hexa20_shapefunctions_xi_eta_zeta.f90">
 			<Option target="default" />
 		</Unit>
+		<Unit filename="../source/hexa8_shapefunctions_x_y_z.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/hexa8_shapefunctions_xi_eta_zeta.f90">
+			<Option target="default" />
+		</Unit>
 		<Unit filename="../source/impc_contact_lsolid20_naturalcoordinates.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/impc_contact_lsolid8_naturalcoordinates.f90">
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/impc_contact_node_beam2.f90">
@@ -469,7 +490,16 @@
 		<Unit filename="../source/impc_contact_node_lsolid20.f90">
 			<Option target="default" />
 		</Unit>
+		<Unit filename="../source/impc_contact_node_lsolid8.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/impc_contact_node_quad4.f90">
+			<Option target="default" />
+		</Unit>
 		<Unit filename="../source/impc_contact_node_quad8.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/impc_contact_quad4_pointprojection.f90">
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/impc_contact_quad8_pointprojection.f90">
@@ -535,6 +565,9 @@
 		<Unit filename="../source/load_remove_aeropressure.f90">
 			<Option target="default" />
 		</Unit>
+		<Unit filename="../source/lsolid20_cond.f90">
+			<Option target="default" />
+		</Unit>
 		<Unit filename="../source/lsolid20_eps_th.f90">
 			<Option target="default" />
 		</Unit>
@@ -586,6 +619,57 @@
 		<Unit filename="../source/lsolid20_transformation_matrix.f90">
 			<Option target="default" />
 		</Unit>
+		<Unit filename="../source/lsolid8_eps_th.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_extrapolate_gp_strain.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_extrapolate_gp_stress.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_geostiff.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_geostiff_control.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_initstressvec.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_prepareProperties.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_results_elem_lay.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_stiff.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_stiff_control.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_strainEnergy.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_strainEnergy_control.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_strain_displ_matrix.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_strains_stresses.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_temploadvec.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_temploadvec_control.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/lsolid8_transformation_matrix.f90">
+			<Option target="default" />
+		</Unit>
 		<Unit filename="../source/main.f90">
 			<Option target="default" />
 		</Unit>
@@ -605,6 +689,72 @@
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/printdisplacements.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_ansatzfunction_x_y_z.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_ansatzfunction_xieta.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_area.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_bmat.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_geostiff.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_geostiff_control.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_ip_coordsys.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_ip_strain.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_mpc_factors.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_normals.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_prepareProperties.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_result_extrapolation_transform.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_results_elem.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_results_elem_lay.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_results_node.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_stiff.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_stiff_control.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_strainEnergy.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_strainEnergy_control.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4_temploadvec_control.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad4s_temploadvec.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/quad8_ansatzfunction_x_y_z.f90">
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/quad8_ansatzfunction_xieta.f90">
@@ -730,20 +880,38 @@
 		<Unit filename="../source/sol2_solve_condensed_problem.f90">
 			<Option target="default" />
 		</Unit>
+		<Unit filename="../source/sol3_add_mpc.f90">
+			<Option target="default" />
+		</Unit>
 		<Unit filename="../source/sol3_assemble.f90" />
 		<Unit filename="../source/sol3_get_c_mat.f90" />
+		<Unit filename="../source/sol3_get_conduction_matrices.f90">
+			<Option target="default" />
+		</Unit>
 		<Unit filename="../source/sol3_get_dof_is.f90" />
+		<Unit filename="../source/sol3_get_permut_mat.f90">
+			<Option target="default" />
+		</Unit>
 		<Unit filename="../source/sol3_get_q_vec.f90" />
 		<Unit filename="../source/sol3_get_t_vec.f90" />
 		<Unit filename="../source/sol3_output.f90" />
 		<Unit filename="../source/sol3_solve.f90" />
 		<Unit filename="../source/sol3_tbeam2_cond.f90" />
+		<Unit filename="../source/sol3_tlsolid8_cond.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/sol3_tquad4_cond.f90">
+			<Option target="default" />
+		</Unit>
 		<Unit filename="../source/sol3_tshell8_cond.f90" />
 		<Unit filename="../source/sol3_tsolid20_cond.f90" />
 		<Unit filename="../source/spc1_mod_dof.f90">
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/temperature_loads.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/thermal_solve.f90">
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/transform_eg_cmat.f90">
@@ -783,6 +951,9 @@
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/vtkoutmesh.f90">
+			<Option target="default" />
+		</Unit>
+		<Unit filename="../source/vtkoutmesh_new.f90">
 			<Option target="default" />
 		</Unit>
 		<Unit filename="../source/vtkoutpointscalar.f90">

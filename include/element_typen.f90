@@ -41,6 +41,8 @@ type elemente_type
   type (beam2_type), allocatable      :: beam2s (:)
   type (quad8_type), allocatable      :: quad8s (:)
   type (Lsolid20_type), allocatable   :: lsolid20s(:)
+  type (lsolid8_type), allocatable     :: lsolid8s(:)
+  type (quad4_type), allocatable     :: quad4s(:)
 end type elemente_type
 
 !
@@ -95,10 +97,42 @@ type Lsolid20_type
   integer                       :: int_pid
 end type Lsolid20_type
 
+!
+!--------------------------------------------------------------------------------
+!
+! Layered Solid with 8 Nodes
+!
+type lsolid8_type
+  integer                       :: eid      ! Element-ID   (Integer>0)
+  integer                       :: pid      ! Property-ID  (Integer>0)
+  integer, dimension(1:8)       :: nids     ! Node-IDs     (Integer>0)
+! for internal usage
+  integer                       :: int_pid
+end type lsolid8_type
+
+!
+!--------------------------------------------------------------------------------
+!
+! Shell with 4 Nodes
+!
+type quad4_type
+  integer                       :: eid      ! Element-ID            (Integer>0)
+  integer                       :: pid      ! Property-ID           (Integer>0)
+  integer, dimension(1:4)       :: nids     ! Node-IDs              (Integer>0)
+  double precision              :: theta    ! Material angle        (Real)
+  double precision              :: offset   ! Material offset from FE reference plane  (Real)
+! for internal usage
+  integer                       :: propType ! Property-Type: 1-pshell; 2-pcomp
+  integer                       :: int_pid
+  double precision              :: area
+end type quad4_type
+
 logical                                 :: mpi_type_inited = .false.
 integer                                 :: mpi_beam2_type
 integer                                 :: mpi_quad8_type
 integer                                 :: mpi_lsolid20_type
+integer                                 :: mpi_lsolid8_type
+integer                                 :: mpi_quad4_type
 
 contains
 
@@ -124,6 +158,8 @@ contains
     TYPE(beam2_type)                     :: beam2
     TYPE(quad8_type)                    :: quad8
     TYPE(lsolid20_type)                 :: lsolid20
+    TYPE(lsolid8_type)                   :: lsolid8
+    TYPE(quad4_type)                   :: quad4
     
     !***************************************************************************
     ! beam2 type
@@ -286,10 +322,112 @@ contains
     CALL MPI_TYPE_COMMIT(mpi_lsolid20_type, ierror)                         
     
     DEALLOCATE(array_of_blockl, array_of_types, array_of_disp, address)
+
+    !***************************************************************************
+    ! lsolid8 type
+    !***************************************************************************
+
+    count = 4
+
+    ALLOCATE(array_of_blockl(1:count)); ALLOCATE(array_of_types(1:count))
+    ALLOCATE(array_of_disp(1:count)); ALLOCATE(address(1:count))
+
+    ! eid
+    array_of_types (1) = MPI_INTEGER
+    array_of_blockl(1) = 1
+    CALL MPI_GET_ADDRESS(lsolid8%eid, address(1), ierror)
+
+    ! pid
+    array_of_types (2) = MPI_INTEGER
+    array_of_blockl(2) = 1
+    CALL MPI_GET_ADDRESS(lsolid8%pid, address(2), ierror)
+
+    ! nids
+    array_of_types (3) = MPI_INTEGER
+    array_of_blockl(3) = 8
+    CALL MPI_GET_ADDRESS(lsolid8%nids(1), address(3), ierror)
+
+    ! int_pid
+    array_of_types (4) = MPI_INTEGER
+    array_of_blockl(4) = 1
+    CALL MPI_GET_ADDRESS(lsolid8%int_pid, address(4), ierror)
+
+    array_of_disp(1) = 0
+
+    DO ii = 2, count
+      array_of_disp(ii) = address(ii) - address(1)
+    END DO
+
+    CALL MPI_TYPE_CREATE_STRUCT(count, array_of_blockl, array_of_disp, array_of_types, &
+    &                           mpi_lsolid8_type, ierror)
+    CALL MPI_TYPE_COMMIT(mpi_lsolid8_type, ierror)
+
+    DEALLOCATE(array_of_blockl, array_of_types, array_of_disp, address)
+
+    !***************************************************************************
+    ! quad4 type
+    !***************************************************************************
+
+    count = 8
+
+    ALLOCATE(array_of_blockl(1:count)); ALLOCATE(array_of_types(1:count))
+    ALLOCATE(array_of_disp(1:count)); ALLOCATE(address(1:count))
+
+    ! eid
+    array_of_types (1) = MPI_INTEGER
+    array_of_blockl(1) = 1
+    CALL MPI_GET_ADDRESS(quad4%eid, address(1), ierror)
+
+    ! pid
+    array_of_types (2) = MPI_INTEGER
+    array_of_blockl(2) = 1
+    CALL MPI_GET_ADDRESS(quad4%pid, address(2), ierror)
+
+    ! nids
+    array_of_types (3) = MPI_INTEGER
+    array_of_blockl(3) = 4
+    CALL MPI_GET_ADDRESS(quad4%nids(1), address(3), ierror)
+
+    ! theta
+    array_of_types (4) = MPI_DOUBLE_PRECISION
+    array_of_blockl(4) = 1
+    CALL MPI_GET_ADDRESS(quad4%theta, address(4), ierror)
+
+    ! offset
+    array_of_types (5) = MPI_DOUBLE_PRECISION
+    array_of_blockl(5) = 1
+    CALL MPI_GET_ADDRESS(quad4%offset, address(5), ierror)
+
+    ! propType
+    array_of_types (6) = MPI_INTEGER
+    array_of_blockl(6) = 1
+    CALL MPI_GET_ADDRESS(quad4%propType, address(6), ierror)
+
+    ! int_pid
+    array_of_types (7) = MPI_INTEGER
+    array_of_blockl(7) = 1
+    CALL MPI_GET_ADDRESS(quad4%int_pid, address(7), ierror)
+
+    ! area
+    array_of_types (8) = MPI_DOUBLE_PRECISION
+    array_of_blockl(8) = 1
+    CALL MPI_GET_ADDRESS(quad4%area, address(8), ierror)
+
+    array_of_disp(1) = 0
+
+    DO ii = 2, count
+      array_of_disp(ii) = address(ii) - address(1)
+    END DO
+
+    CALL MPI_TYPE_CREATE_STRUCT(count, array_of_blockl, array_of_disp, array_of_types, &
+    &                           mpi_quad4_type, ierror)
+    CALL MPI_TYPE_COMMIT(mpi_quad4_type, ierror)
+
+    DEALLOCATE(array_of_blockl, array_of_types, array_of_disp, address)
 #endif
   end subroutine element_mpi_init
 
-  subroutine bcast_element_typen(elems,is_beam2,is_quad8,is_lsolid20)
+  subroutine bcast_element_typen(elems,is_beam2,is_quad8,is_lsolid20,is_lsolid8,is_quad4)
   
     #include "petsc/finclude/petscsys.h"
     use petscsys
@@ -301,10 +439,12 @@ contains
     logical             :: is_beam2
     logical             :: is_quad8
     logical             :: is_lsolid20
+    logical             :: is_lsolid8
+    logical             :: is_quad4
     
     PetscMPIInt         :: rank
     PetscErrorCode      :: ierr
-    integer             :: beam2_num, quad8_num, lsolid20_num
+    integer             :: beam2_num, quad8_num, lsolid20_num, lsolid8_num, quad4_num
     
     #if !defined (PETSC_HAVE_MPIUNI)
 
@@ -338,6 +478,21 @@ contains
       if (rank .ne. 0) allocate(elems%lsolid20s(lsolid20_num))
       call MPI_Bcast (elems%lsolid20s, lsolid20_num, MPI_LSOLID20_TYPE, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     end if
+    ! lsolid8
+    if (is_lsolid8 .eq. .true.) then
+      if (rank .eq. 0) lsolid8_num = size(elems%lsolid8s,1)
+      call MPI_Bcast (lsolid8_num, 1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+      if (rank .ne. 0) allocate(elems%lsolid8s(lsolid8_num))
+      call MPI_Bcast (elems%lsolid8s, lsolid8_num, MPI_LSOLID8_TYPE, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+    end if
+
+    ! quad4
+    if (is_quad4 .eq. .true.) then
+      if (rank .eq. 0) quad4_num = size(elems%quad4s,1)
+      call MPI_Bcast (quad4_num, 1, MPI_INTEGER, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+      if (rank .ne. 0) allocate(elems%quad4s(quad4_num))
+      call MPI_Bcast (elems%quad4s, quad4_num, MPI_QUAD4_TYPE, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+    end if
     #endif
   end subroutine bcast_element_typen
   
@@ -350,6 +505,8 @@ contains
     if (allocated(elemente%quad8s)    .eq. .true.) deallocate(elemente%quad8s)
     if (allocated(elemente%beam2s)    .eq. .true.) deallocate(elemente%beam2s)
     if (allocated(elemente%lsolid20s) .eq. .true.) deallocate(elemente%lsolid20s)
+    if (allocated(elemente%lsolid8s)   .eq. .true.) deallocate(elemente%lsolid8s)
+    if (allocated(elemente%quad4s)   .eq. .true.) deallocate(elemente%quad4s)
   
   end subroutine free_mem_element
     

@@ -79,7 +79,10 @@ SUBROUTINE vtkoutelemcoord(fesim)
   double precision, dimension(3)                        :: vv
   double precision, dimension(2,3)                      :: beam2_node_coords
   double precision, dimension(20,3)                     :: lsolid20_node_coords
+  double precision, dimension(8,3)                      :: lsolid8_node_coords
+  double precision, dimension(4,3)                      :: quad4_node_coords
   double precision, dimension(20)                       :: dNidx,dNidy,dNidz
+  double precision, dimension(8)                        :: dNidx8,dNidy8,dNidz8
   double precision, dimension(3,3)                      :: J, E
   double precision                                      :: detJac,absVec,le
 !
@@ -179,6 +182,44 @@ SUBROUTINE vtkoutelemcoord(fesim)
     END DO
 
     offset = offset + size(fesim%elemente%lsolid20s,1)
+  END IF
+
+  IF (ALLOCATED(fesim%elemente%lsolid8s) .EQ. .TRUE.) THEN
+    DO ii = 1, size(fesim%elemente%lsolid8s,1)
+      DO jj = 1,8
+        lsolid8_node_coords(jj,:) = fesim%knoten%nodes(fesim%elemente%lsolid8s(ii)%nids(jj))%coords(1:3)
+      END DO
+      CALL hexa8_shapefunctions_x_y_z(0.d0,0.d0,0.d0,lsolid8_node_coords,dNidx8,dNidy8,dNidz8,detJac,J)
+      cid = fesim%eigenschaften%plsolids(fesim%elemente%lsolid8s(ii)%int_pid)%cid
+      CALL cosinematrix_esys(fesim,J,cid,E)
+      xVec(offset + ii,1:3) = E(1,:)
+      yVec(offset + ii,1:3) = E(2,:)
+      zVec(offset + ii,1:3) = E(3,:)
+    END DO
+    offset = offset + size(fesim%elemente%lsolid8s,1)
+  END IF
+
+  IF (ALLOCATED(fesim%elemente%quad4s) .EQ. .TRUE.) THEN
+    DO ii = 1, size(fesim%elemente%quad4s,1)
+      xElem(1) = fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(2))%coords(1) - fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(1))%coords(1)
+      xElem(2) = fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(2))%coords(2) - fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(1))%coords(2)
+      xElem(3) = fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(2))%coords(3) - fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(1))%coords(3)
+      absVec = SQRT(xElem(1)**2 + xElem(2)**2 + xElem(3)**2)
+      xElem = xElem/absVec
+      yElem(1) = fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(4))%coords(1) - fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(1))%coords(1)
+      yElem(2) = fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(4))%coords(2) - fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(1))%coords(2)
+      yElem(3) = fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(4))%coords(3) - fesim%knoten%nodes(fesim%elemente%quad4s(ii)%nids(1))%coords(3)
+      absVec = SQRT(yElem(1)**2 + yElem(2)**2 + yElem(3)**2)
+      yElem = yElem/absVec
+      xVec(offset + ii,1:3) = xElem
+      zVec(offset + ii,1) = xElem(2)*yElem(3) - xElem(3)*yElem(2)
+      zVec(offset + ii,2) = xElem(3)*yElem(1) - xElem(1)*yElem(3)
+      zVec(offset + ii,3) = xElem(1)*yElem(2) - xElem(2)*yElem(1)
+      yVec(offset + ii,1) = zVec(offset + ii,2)*xElem(3) - zVec(offset + ii,3)*xElem(2)
+      yVec(offset + ii,2) = zVec(offset + ii,3)*xElem(1) - zVec(offset + ii,1)*xElem(3)
+      yVec(offset + ii,3) = zVec(offset + ii,1)*xElem(2) - zVec(offset + ii,2)*xElem(1)
+    END DO
+    offset = offset + size(fesim%elemente%quad4s,1)
   END IF
   
   CALL vtkoutcelldata_vector(xVec, fesim%num_elements, 'ElemCoord_X')

@@ -191,7 +191,7 @@ end if
 ! of all nodes, not part of any other beam or shell element have
 ! to be fixed. The solid element only takes translational degrees
 ! of freedom into account.
-if (fesim%is_lsolid20 == .true.) then
+if (fesim%is_lsolid20 == .true. .or. fesim%is_lsolid8 == .true.) then
 
   allocate(help(fesim%num_nodes))
   
@@ -215,6 +215,13 @@ if (fesim%is_lsolid20 == .true.) then
       end do
     end do
   end if
+  if (fesim%is_quad4 == .true.) then
+    do ii=1,size(fesim%elemente%quad4s,1)
+      do jj=1,4
+        help(fesim%elemente%quad4s(ii)%nids(jj)) = .true.
+      end do
+    end do
+  end if
 
   ! Fix rotational degrees of freedom of all remaining nodes
   do ii=1,fesim%num_nodes
@@ -227,7 +234,7 @@ if (fesim%is_lsolid20 == .true.) then
   
   deallocate(help)
 
-  write(*,*) 'Rotationen fuer Lsolid20-Elemente festgesetzt!'
+  write(*,*) 'Rotationen fuer Solid-Elemente festgesetzt!'
 end if
 
 !

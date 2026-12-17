@@ -3,9 +3,9 @@
 !  static analyses as well as linearized stability analyses. It is inherently
 !  coupled to the open-source panel method APAME for providing fluid-structure-
 !  interaction capabilites.
-!    
+!
 !  Copyright (C) 2024 TUD Dresden University of Technology
-! 
+!
 !  This file is part of FiPPS².
 !
 !  FiPPS² is free software: you can redistribute it and/or modify
@@ -104,7 +104,7 @@ double precision, dimension(4)                  :: wDummy
  EXT(2,1) = -0.5d0;               EXT(2,2) = 1.d0+sqrt(3.d0)/2.d0; EXT(2,3) = 1.d0-sqrt(3.d0)/2.d0; EXT(2,4) = -0.5d0
  EXT(3,1) = 1.d0-sqrt(3.d0)/2.d0; EXT(3,2) = -0.5d0;               EXT(3,3) = -0.5d0;               EXT(3,4) = 1.d0+sqrt(3.d0)/2.d0
  EXT(4,1) = -0.5d0;               EXT(4,2) = 1.d0-sqrt(3.d0)/2.d0; EXT(4,3) = 1.d0+sqrt(3.d0)/2.d0; EXT(4,4) = -0.5d0
- 
+
  call integration_points_2d(2, "Gauss",  xi_gp, wDummy, &
                             2, "Gauss", eta_gp, wDummy)
 !
@@ -118,25 +118,25 @@ double precision, dimension(4)                  :: wDummy
  end do
 
  if (outCS .EQ. 'elem') then
-  
+
    ! stresses are already in element coordinate system
    stresses_cn(:,:) = stresses_temp(:,:)
 
  else if (outCS .EQ. 'matr') then
- 
+
    ! get cosine matrix
    E      = 0.d0
    E(1,1) = cos(phi); E(1,2) = -sin(phi);
    E(2,1) = sin(phi); E(2,2) =  cos(phi);
    E(3,3) = 1.d0
-   
-   ! get transformation matrix
-   call lsolid20_transformation_matrix(E,T)
-   
-   ! transform strain
-   stresses_cn = matmul(transpose(T),stresses_temp) 
 
- else if (outCS .EQ. 'glob') then 
+   ! get transformation matrix
+   call lsolid_transformation_matrix(E,T)
+
+   ! transform strain
+   stresses_cn = matmul(transpose(T),stresses_temp)
+
+ else if (outCS .EQ. 'glob') then
    ! ---------------------------------------------------------------------------
    ! Begin Retransformation of stresses from element to global coordinate system
    ! loop over gauss points in current surface
@@ -166,13 +166,13 @@ double precision, dimension(4)                  :: wDummy
 9999 continue
 
 if (err_code /= 0) then
-   
+
    write(*,*)                      'An error occured in subroutine'
    write(*,*)                      'lsolid20_extrapolate_gp_stress'
    write(*,'(A,I2)',advance='YES') ' Errorcode: ', err_code
    write(*,*)                      'exit program '
    stop
-   
+
 end if
 
 return

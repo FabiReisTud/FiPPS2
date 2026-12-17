@@ -73,6 +73,8 @@ type fe_simulation
   logical                       :: is_beam2
   logical                       :: is_quad8
   logical                       :: is_lsolid20
+  logical                       :: is_lsolid8
+  logical                       :: is_quad4
   logical                       :: is_load
   logical                       :: is_force
   logical                       :: is_moment
@@ -97,13 +99,17 @@ type fe_simulation
   logical                       :: is_beam2temp
   logical                       :: is_quad8temp
   logical                       :: is_lsolid20temp
+  logical                       :: is_lsolid8temp
+  logical                       :: is_quad4temp
   logical                       :: is_subcase
   logical                       :: is_lam8
   logical                       :: is_lam20
   logical                       :: is_coupling
   logical                       :: is_contact_node_beam2
   logical                       :: is_contact_node_quad8
+  logical                       :: is_contact_node_quad4
   logical                       :: is_contact_node_lsolid20
+  logical                       :: is_contact_node_lsolid8
   logical                       :: is_failure
   logical                       :: is_coord
   logical                       :: is_multistep
@@ -225,19 +231,25 @@ contains
     fesim%is_beam2temp             = .FALSE.
     fesim%is_quad8temp             = .FALSE.
     fesim%is_lsolid20temp          = .FALSE.
+    fesim%is_lsolid8temp            = .FALSE.
+    fesim%is_quad4temp            = .FALSE.
     fesim%is_pbeam                 = .FALSE.
     fesim%is_pcomp                 = .FALSE.
     fesim%is_pshell                = .FALSE.
     fesim%is_plsolid               = .FALSE.
     fesim%is_quad8                 = .FALSE.
     fesim%is_lsolid20              = .FALSE.
+    fesim%is_lsolid8                = .FALSE.
+    fesim%is_quad4                = .FALSE.
     fesim%is_spc1                  = .FALSE.
     fesim%is_spcadd                = .FALSE.
     fesim%is_spcd                  = .FALSE.
     fesim%is_subcase               = .FALSE.
     fesim%is_contact_node_beam2    = .FALSE.
     fesim%is_contact_node_quad8    = .FALSE.
+    fesim%is_contact_node_quad4    = .FALSE.
     fesim%is_contact_node_lsolid20 = .FALSE.
+    fesim%is_contact_node_lsolid8  = .FALSE.
     fesim%is_multistep             = .FALSE.
     ! Thermal: START
     fesim%is_thermal               = .FALSE.
@@ -328,6 +340,8 @@ contains
     call MPI_Bcast (             fesim%is_beam2, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (             fesim%is_quad8, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (          fesim%is_lsolid20, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+    call MPI_Bcast (            fesim%is_lsolid8, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+    call MPI_Bcast (            fesim%is_quad4, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (              fesim%is_load, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (             fesim%is_force, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (            fesim%is_moment, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
@@ -352,12 +366,17 @@ contains
     call MPI_Bcast (         fesim%is_beam2temp, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (         fesim%is_quad8temp, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (      fesim%is_lsolid20temp, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+    call MPI_Bcast (        fesim%is_lsolid8temp, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+    call MPI_Bcast (        fesim%is_quad4temp, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (           fesim%is_subcase, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (              fesim%is_lam8, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (             fesim%is_lam20, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (          fesim%is_coupling, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (fesim%is_contact_node_beam2, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (fesim%is_contact_node_quad8, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+    call MPI_Bcast (fesim%is_contact_node_quad4, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+    call MPI_Bcast (fesim%is_contact_node_lsolid20, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
+    call MPI_Bcast (fesim%is_contact_node_lsolid8, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (           fesim%is_failure, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (             fesim%is_coord, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
     call MPI_Bcast (         fesim%is_multistep, 1, MPI_LOGICAL, 0, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
@@ -377,7 +396,7 @@ contains
 
 
     call bcast_knoten(fesim%knoten,fesim%is_node)
-    call bcast_element_typen(fesim%elemente,fesim%is_beam2,fesim%is_quad8,fesim%is_lsolid20)
+    call bcast_element_typen(fesim%elemente,fesim%is_beam2,fesim%is_quad8,fesim%is_lsolid20,fesim%is_lsolid8,fesim%is_quad4)
     call bcast_eigenschaften(fesim%eigenschaften,fesim%is_pbeam,fesim%is_pshell,fesim%is_pcomp,fesim%is_plsolid)
     !versagenskriterien
     call bcast_ksys(fesim%koordinatensysteme,fesim%is_coord)

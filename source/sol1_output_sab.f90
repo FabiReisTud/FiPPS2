@@ -55,7 +55,7 @@ subroutine sol1_output_sab(fesim,Utot,scloop)
     double precision, dimension(:,:), allocatable          :: strain
     double precision, dimension(:,:), allocatable          :: stress
     double precision, dimension(:), allocatable            :: nodal_temperatures
-    double precision, dimension(:), allocatable            :: beam2temps, quad8temps, lsolid20temps
+    double precision, dimension(:), allocatable            :: beam2temps, quad8temps, lsolid20temps, lsolid8temps, quad4temps
     double precision, dimension(:), allocatable            :: resFac
     double precision, dimension(:), allocatable            :: thermal_force
     double precision, dimension(:), allocatable            :: thermal_stress
@@ -118,17 +118,18 @@ subroutine sol1_output_sab(fesim,Utot,scloop)
         call get_node_temperatures(fesim,fesim%lasten%subcases(scloop)%loadid, nodal_temperatures)
     end if
     
-    allocate(beam2temps(size(fesim%elemente%beam2s,1)), quad8temps(size(fesim%elemente%quad8s,1)), lsolid20temps(size(fesim%elemente%lsolid20s,1)))
+    allocate(beam2temps(size(fesim%elemente%beam2s,1)), quad8temps(size(fesim%elemente%quad8s,1)), quad4temps(size(fesim%elemente%quad4s,1)), lsolid20temps(size(fesim%elemente%lsolid20s,1)), lsolid8temps(size(fesim%elemente%lsolid8s,1)))
     beam2temps = 0.d0
     quad8temps = 0.d0
+    quad4temps = 0.d0
     lsolid20temps = 0.d0
+    lsolid8temps = 0.d0
 
-    ! Get elemental temperatures at beam2 elements
     if (fesim%is_beam2temp .eqv. .true.) call get_beam2_temperatures(fesim, fesim%lasten%subcases(scloop)%loadid, beam2temps)
-    ! Get elemental temperatures at quad8 elements
     if (fesim%is_quad8temp .eqv. .true.) call get_quad8_temperatures(fesim, fesim%lasten%subcases(scloop)%loadid, quad8temps)
-    ! Get elemental temperatures at lsolid20 elements
     if (fesim%is_lsolid20temp .eqv. .true.) call get_lsolid20_temperatures(fesim, fesim%lasten%subcases(scloop)%loadid, lsolid20temps)
+    if (fesim%is_lsolid8temp .eqv. .true.) call get_lsolid8_temperatures(fesim, fesim%lasten%subcases(scloop)%loadid, lsolid8temps)
+    if (fesim%is_quad4temp .eqv. .true.) call get_quad4_temperatures(fesim, fesim%lasten%subcases(scloop)%loadid, quad4temps)
     
     if (fesim%is_beam2 == .true.) then
     
@@ -282,7 +283,50 @@ subroutine sol1_output_sab(fesim,Utot,scloop)
       
     end if
   
-    deallocate(nodal_temperatures, beam2temps, quad8temps, lsolid20temps)
+    if (fesim%is_lsolid8 == .true.) then
+      allocate(resFac(fesim%num_elements),layNum(fesim%num_elements),failTyp(fesim%num_elements))
+      resFac = 0.d0; layNum = -1
+      call lsolid8_results_elem_lay(fesim, Utot(:), nodal_temperatures, lsolid8temps, resFac, layNum, failTyp, scloop)
+      RFmin = minval(resFac(fesim%elemente%lsolid8s(1)%eid:fesim%elemente%lsolid8s(size(fesim%elemente%lsolid8s,1))%eid))
+      write(shortoutFile,'(A8,I3,A36,E25.18)') 'Subcase ', scloop, ', min. LSOLID8-Reservefactor :  ', RFmin
+      write(shortoutFile,'(A8,I3,A36,I25)')    'Subcase ', scloop, ', min. LSOLID8-Reservefac EID:  ', minloc(resFac(fesim%elemente%lsolid8s(1)%eid:fesim%elemente%lsolid8s(size(fesim%elemente%lsolid8s,1))%eid)) + fesim%elemente%lsolid8s(1)%eid - 1
+      if (RFmin .LT. 0.9d0) fesim%internals%failed = .TRUE.
+      deallocate(resFac, layNum, failTyp)
+    end if
+
+    if (fesim%is_quad4 == .true.) then
+      allocate(resFac(fesim%num_elements),layNum(fesim%num_elements),failTyp(fesim%num_elements))
+      resFac = 0.d0; layNum = -1
+      call quad4_results_elem_lay(fesim, Utot(:), nodal_temperatures, quad4temps, resFac, layNum, failTyp)
+      do shellResPos = 1, 2
+        allocate(strain(fesim%num_elements, 6), stress(fesim%num_elements, 6))
+        strain = 0.d0; stress = 0.d0
+        call quad4_results_elem(fesim, Utot(:), nodal_temperatures, quad4temps, strain, stress, shellResPos, 0, .true.)
+        do elem = 1, size(fesim%elemente%quad4s,1)
+          if (fesim%elemente%quad4s(elem)%propType == 1) then
+            call getRF_mat1(stress(fesim%elemente%quad4s(elem)%eid,1:3), strain(fesim%elemente%quad4s(elem)%eid,1:3), &
+                 fesim%eigenschaften%pshells(fesim%elemente%quad4s(elem)%int_pid)%intMat1ID, &
+                 tResFac, tFailTyp, fesim%versagenskriterien, fesim%materialien%mat1s)
+            layNum(fesim%elemente%quad4s(elem)%eid) = 0
+            if (shellResPos == 1) then
+              resFac(fesim%elemente%quad4s(elem)%eid) = tResFac
+              failTyp(fesim%elemente%quad4s(elem)%eid) = tFailTyp
+            else if (tResFac .LT. resFac(fesim%elemente%quad4s(elem)%eid)) then
+              resFac(fesim%elemente%quad4s(elem)%eid) = tResFac
+              failTyp(fesim%elemente%quad4s(elem)%eid) = tFailTyp
+            end if
+          end if
+        end do
+        deallocate(stress, strain)
+      end do
+      RFmin = minval(resFac(fesim%elemente%quad4s(1)%eid:fesim%elemente%quad4s(size(fesim%elemente%quad4s,1))%eid))
+      write(shortoutFile,'(A8,I3,A36,E25.18)') 'Subcase ', scloop, ', min. QUAD4-Reservefactor:  ', RFmin
+      write(shortoutFile,'(A8,I3,A36,I25)')    'Subcase ', scloop, ', min. QUAD4-Reservefac EID: ', minloc(resFac(fesim%elemente%quad4s(1)%eid:fesim%elemente%quad4s(size(fesim%elemente%quad4s,1))%eid)) + fesim%elemente%quad4s(1)%eid - 1
+      if (RFmin .LT. 0.9d0) fesim%internals%failed = .TRUE.
+      deallocate(resFac, layNum, failTyp)
+    end if
+
+    deallocate(nodal_temperatures, beam2temps, quad8temps, lsolid20temps, lsolid8temps, quad4temps)
   
     close(shortoutFile)
 !

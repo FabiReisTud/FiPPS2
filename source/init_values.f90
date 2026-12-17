@@ -94,6 +94,8 @@ subroutine init_values(fesim)
   if (allocated(fesim%elemente%beam2s) .eq. .true.) fesim%num_elements = fesim%num_elements + size(fesim%elemente%beam2s,1)
   if (allocated(fesim%elemente%quad8s) .eq. .true.) fesim%num_elements = fesim%num_elements + size(fesim%elemente%quad8s,1)
   if (allocated(fesim%elemente%lsolid20s) .eq. .true.) fesim%num_elements = fesim%num_elements + size(fesim%elemente%lsolid20s,1)
+  if (allocated(fesim%elemente%lsolid8s) .eq. .true.) fesim%num_elements = fesim%num_elements + size(fesim%elemente%lsolid8s,1)
+  if (allocated(fesim%elemente%quad4s) .eq. .true.) fesim%num_elements = fesim%num_elements + size(fesim%elemente%quad4s,1)
   
   !
   ! Determine the number of subcases
@@ -191,6 +193,12 @@ subroutine init_values(fesim)
   if (fesim%is_lsolid20temp .eq. .true.) then
     fesim%internals%highestLID = max(fesim%internals%highestLID, maxval(fesim%lasten%lsolid20temps(1:size(fesim%lasten%lsolid20temps,1))%lid))
   end if
+  if (fesim%is_lsolid8temp .eq. .true.) then
+    fesim%internals%highestLID = max(fesim%internals%highestLID, maxval(fesim%lasten%lsolid8temps(1:size(fesim%lasten%lsolid8temps,1))%lid))
+  end if
+  if (fesim%is_quad4temp .eq. .true.) then
+    fesim%internals%highestLID = max(fesim%internals%highestLID, maxval(fesim%lasten%quad4temps(1:size(fesim%lasten%quad4temps,1))%lid))
+  end if
   
   !
   ! Determine the number of coupling sets
@@ -264,6 +272,14 @@ subroutine init_values(fesim)
     
     call lsolid20_prepareProperties(fesim,1)
 
+  end if
+
+  if (fesim%is_lsolid8 == .true.) then
+    call lsolid8_prepareProperties(fesim,1)
+  end if
+
+  if (fesim%is_quad4 == .true.) then
+    call quad4_prepareProperties(fesim)
   end if
   
   if (fesim%is_failure == .true.) then

@@ -3,9 +3,9 @@
 !  static analyses as well as linearized stability analyses. It is inherently
 !  coupled to the open-source panel method APAME for providing fluid-structure-
 !  interaction capabilites.
-!    
+!
 !  Copyright (C) 2024 TUD Dresden University of Technology
-! 
+!
 !  This file is part of FiPPS².
 !
 !  FiPPS² is free software: you can redistribute it and/or modify
@@ -21,7 +21,7 @@
 ! =================================================================================================
 !
 !> @brief
-!> Transform stress vector from element to global coordinate system or reverse 
+!> Transform stress vector from element to global coordinate system or reverse
 !> using a given jacobi-matrix
 !
 !> @details
@@ -86,7 +86,7 @@ double precision, dimension(6,6) :: T
  if (dir .EQ. 'eg') then
    ! do nothing
  else if (dir .EQ. 'ge') then
-   ! Transpose E for retransformation global -> element coordinate system 
+   ! Transpose E for retransformation global -> element coordinate system
    E = transpose(E)
  else
    write(*,*) 'wrong specifier for direction of coordinate'
@@ -97,13 +97,13 @@ double precision, dimension(6,6) :: T
    err_code = 2
    goto 9999
  end if
- 
+
  ! Get Transformation matrix T
- call lsolid20_transformation_matrix(E,T)
+ call lsolid_transformation_matrix(E,T)
 
  ! Transformation of stress needs transposed T-matrix
  T = transpose(T)
- 
+
  ! Transform stress
  stress_targ = matmul(T,stress_orig)
 !
@@ -114,13 +114,13 @@ double precision, dimension(6,6) :: T
 9999 continue
 
 if (err_code /= 0) then
-   
+
    write(*,*)                      'An error occured in subroutine'
    write(*,*)                      'transform_eg_stress'
    write(*,'(A,I2)',advance='YES') ' Errorcode: ', err_code
    write(*,*)                      'exit program '
    stop
-   
+
 end if
 
 return

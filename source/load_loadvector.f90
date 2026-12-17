@@ -175,7 +175,7 @@ endif
 
 deallocate(pElem)
 
-if ((fesim%is_temperature == .true.) .or. (fesim%is_beam2temp == .true.) .or. (fesim%is_quad8temp == .true.) .or. (fesim%is_lsolid20temp == .true.)) then ! if temperature loads exist
+if ((fesim%is_temperature == .true.) .or. (fesim%is_beam2temp == .true.) .or. (fesim%is_quad8temp == .true.) .or. (fesim%is_lsolid20temp == .true.) .or. (fesim%is_lsolid8temp == .true.) .or. (fesim%is_quad4temp == .true.)) then ! if temperature loads exist
    do pos=1,size(lvec_lcids,1)
       call temperature_loads(fesim,lvec_lcids(pos), pos, lvec)
    end do

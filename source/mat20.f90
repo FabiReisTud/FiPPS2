@@ -3,9 +3,9 @@
 !  static analyses as well as linearized stability analyses. It is inherently
 !  coupled to the open-source panel method APAME for providing fluid-structure-
 !  interaction capabilites.
-!    
+!
 !  Copyright (C) 2024 TUD Dresden University of Technology
-! 
+!
 !  This file is part of FiPPS².
 !
 !  FiPPS² is free software: you can redistribute it and/or modify
@@ -111,19 +111,19 @@ integer                                     :: err_code=0, &
  if (fesim%is_mat20 == .TRUE. .AND. fesim%is_lam20 == .TRUE.) then
    do ii = 1,size(fesim%laminate%lam20s,1)
      if (fesim%eigenschaften%plsolids(pp)%lamid == fesim%laminate%lam20s(ii)%lamid) then
-              
-       ! layer-loop begin and end       
+
+       ! layer-loop begin and end
        lay_begin = ii
        lay_end   = lay_begin + nlay-1
-       
+
        ! get total thickness
        ttot = 0.d0
        do jj = lay_begin,lay_end
          ttot = ttot + fesim%laminate%lam20s(jj)%th
        end do
-       
+
        tth = ttot
-       
+
        temp = 0
        do jj = lay_begin,lay_end
          temp = temp + 1
@@ -134,7 +134,7 @@ integer                                     :: err_code=0, &
              ym11 = fesim%materialien%mat20s(kk)%ym11; ym22 = fesim%materialien%mat20s(kk)%ym22; ym33 = fesim%materialien%mat20s(kk)%ym33
              nu12 = fesim%materialien%mat20s(kk)%nu12; nu13 = fesim%materialien%mat20s(kk)%nu13; nu23 = fesim%materialien%mat20s(kk)%nu23
              sm12 = fesim%materialien%mat20s(kk)%sm12; sm13 = fesim%materialien%mat20s(kk)%sm13; sm23 = fesim%materialien%mat20s(kk)%sm23
-                          
+
              nu21 = nu12 * ym22 / ym11
              nu31 = nu13 * ym33 / ym11
              nu32 = nu23 * ym33 / ym22
@@ -175,11 +175,11 @@ integer                                     :: err_code=0, &
              phi = fesim%laminate%lam20s(jj)%angle
              Ez(1,1) =  cos(phi); Ez(1,2) = sin(phi);
              Ez(2,1) = -sin(phi); Ez(2,2) = cos(phi);
-             Ez(3,3) = 1.d0           
-             
+             Ez(3,3) = 1.d0
+
              ! Get transformation matrix using Ez(:,:)
-             call lsolid20_transformation_matrix(Ez,Tz)
-             
+             call lsolid_transformation_matrix(Ez,Tz)
+
              ! Transform material stiffness matrix using Tz(:,:)
              Celem = matmul(transpose(Tz),matmul(Cloc,Tz))
 
@@ -189,11 +189,11 @@ integer                                     :: err_code=0, &
              ath_loc(1) = fesim%materialien%mat20s(kk)%ath11
              ath_loc(2) = fesim%materialien%mat20s(kk)%ath22
              ath_loc(3) = fesim%materialien%mat20s(kk)%ath33
-             
+
              ! Transform vector of thermal expansion coefficients in element
              ! coordinate system
              Ez_inv = transpose(Ez)
-             call lsolid20_transformation_matrix(Ez_inv,Tz_inv)
+             call lsolid_transformation_matrix(Ez_inv,Tz_inv)
              ath_elem = matmul(Tz_inv,ath_loc)
 
              ! store layer stiffness matrix
@@ -202,11 +202,11 @@ integer                                     :: err_code=0, &
              aths(:,temp) = ath_elem(:)
              ! store layer thickness
              lths(temp)   = fesim%laminate%lam20s(jj)%th
-             ! store number of integration points over layer thickness             
+             ! store number of integration points over layer thickness
              nops(temp)   = fesim%laminate%lam20s(jj)%nop
              ! store layer angle
              angles(temp) = fesim%laminate%lam20s(jj)%angle
-             
+
              ! store internal material ID
              intMatID(temp) = kk
 
@@ -215,7 +215,7 @@ integer                                     :: err_code=0, &
        end do
 
        ! exit do loop (when first corresponding line in lam20s was found)
-       exit       
+       exit
 
      end if
    end do

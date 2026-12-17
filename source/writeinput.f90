@@ -123,6 +123,13 @@ subroutine writeInput()
     end do
   end if
   
+  write(out,*) 'Lsolid8'
+  if (is_lsolid8 == .true.) then
+    do ii = 1, size(lsolid8s,1)
+      write (out,'(9I10)') lsolid8s(ii)%pid,(lsolid8s(ii)%nids(jj),jj=1,8)
+    end do
+  end if
+
   write(out,*) 'Force'
   if (is_force == .true.) then
     do ii = 1, size(forces,1)
@@ -187,6 +194,20 @@ subroutine writeInput()
   if (is_lsolid20temp == .true.) then
     do ii = 1, size(lsolid20temps,1)
       write (out,'(2I10,E23.16)') lsolid20temps(ii)%lid,lsolid20temps(ii)%eid,lsolid20temps(ii)%temp
+    end do
+  end if
+
+  write(out,*) 'Lsolid8Temp'
+  if (is_lsolid8temp == .true.) then
+    do ii = 1, size(lsolid8temps,1)
+      write (out,'(2I10,E23.16)') lsolid8temps(ii)%lid,lsolid8temps(ii)%eid,lsolid8temps(ii)%temp
+    end do
+  end if
+
+  write(out,*) 'Quad4Temp'
+  if (is_quad4temp == .true.) then
+    do ii = 1, size(quad4temps,1)
+      write (out,'(2I10,E23.16)') quad4temps(ii)%lid,quad4temps(ii)%eid,quad4temps(ii)%temp
     end do
   end if
 

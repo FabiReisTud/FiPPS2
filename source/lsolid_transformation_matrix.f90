@@ -3,9 +3,9 @@
 !  static analyses as well as linearized stability analyses. It is inherently
 !  coupled to the open-source panel method APAME for providing fluid-structure-
 !  interaction capabilites.
-!    
+!
 !  Copyright (C) 2024 TUD Dresden University of Technology
-! 
+!
 !  This file is part of FiPPS².
 !
 !  FiPPS² is free software: you can redistribute it and/or modify
@@ -40,7 +40,7 @@
 !> $Date: 2024-10-18 16:28:29 +0200 (Fr, 18. Okt 2024) $
 !
 ! =================================================================================================
-subroutine lsolid20_transformation_matrix(E,T)
+subroutine lsolid_transformation_matrix(E,T)
 ! =================================================================================================
 ! use
 !
@@ -120,15 +120,15 @@ integer                                       :: err_code=0
 9999 continue
 !
 if (err_code /= 0) then
-!   
+!
    write(*,*)                      'An error occured in subroutine'
    write(*,*)                      'lsolid20_transformation_matrix'
    write(*,'(A,I2)',advance='YES') ' Errorcode: ', err_code
    write(*,*)                      'exit program '
    stop
-!   
+!
 end if
 !
 return
 !
-end subroutine lsolid20_transformation_matrix
+end subroutine lsolid_transformation_matrix

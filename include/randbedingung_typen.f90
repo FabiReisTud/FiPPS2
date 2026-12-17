@@ -45,7 +45,9 @@ type randbedinungs_type
   type (couplings_type), allocatable :: couplings (:)
   type (contact_node_beam2_type), allocatable :: contact_node_beam2(:)
   type (contact_node_quad8_type), allocatable :: contact_node_quad8(:)
+  type (contact_node_quad4_type), allocatable :: contact_node_quad4(:)
   type (contact_node_lsolid20_type), allocatable :: contact_node_lsolid20(:)
+  type (contact_node_lsolid8_type), allocatable :: contact_node_lsolid8(:)
 end type randbedinungs_type
 
 ! =================================================================================================
@@ -124,10 +126,20 @@ type contact_node_quad8_type
   integer, allocatable  :: nodeIDs(:)   ! Node-IDs to be connected with this element
 end type contact_node_quad8_type
 
+type contact_node_quad4_type
+  integer               :: quad4ID
+  integer, allocatable  :: nodeIDs(:)   ! Node-IDs to be connected with this element
+end type contact_node_quad4_type
+
 type contact_node_lsolid20_type
   integer               :: lsolid20ID
   integer, allocatable  :: nodeIDs(:)   ! Node-IDs to be connected with this element
 end type contact_node_lsolid20_type
+
+type contact_node_lsolid8_type
+  integer               :: lsolid8ID
+  integer, allocatable  :: nodeIDs(:)   ! Node-IDs to be connected with this element
+end type contact_node_lsolid8_type
 
 contains
 
@@ -232,11 +244,23 @@ contains
       end do
       deallocate(randbedingungen%contact_node_quad8)
     end if
+    if (allocated(randbedingungen%contact_node_quad4)  .eq. .true.) then
+      do ii = 1,size(randbedingungen%contact_node_quad4,1)
+        deallocate(randbedingungen%contact_node_quad4(ii)%nodeIDs)
+      end do
+      deallocate(randbedingungen%contact_node_quad4)
+    end if
     if (allocated(randbedingungen%contact_node_lsolid20)  .eq. .true.) then
       do ii = 1,size(randbedingungen%contact_node_lsolid20,1)
         deallocate(randbedingungen%contact_node_lsolid20(ii)%nodeIDs)
       end do
       deallocate(randbedingungen%contact_node_lsolid20)
+    end if
+    if (allocated(randbedingungen%contact_node_lsolid8)  .eq. .true.) then
+      do ii = 1,size(randbedingungen%contact_node_lsolid8,1)
+        deallocate(randbedingungen%contact_node_lsolid8(ii)%nodeIDs)
+      end do
+      deallocate(randbedingungen%contact_node_lsolid8)
     end if
   
   end subroutine free_mem_rb

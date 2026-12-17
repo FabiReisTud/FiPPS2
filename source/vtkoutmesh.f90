@@ -104,6 +104,16 @@ SUBROUTINE vtkoutmesh(fesim)
     cell_number      = cell_number + size(fesim%elemente%lsolid20s,1)
     cell_data_number = cell_data_number + size(fesim%elemente%lsolid20s,1) * 21
   END IF
+
+  IF (ALLOCATED(fesim%elemente%lsolid8s) .EQ. .TRUE.) THEN
+    cell_number      = cell_number + size(fesim%elemente%lsolid8s,1)
+    cell_data_number = cell_data_number + size(fesim%elemente%lsolid8s,1) * 9
+  END IF
+
+  IF (ALLOCATED(fesim%elemente%quad4s) .EQ. .TRUE.) THEN
+    cell_number      = cell_number + size(fesim%elemente%quad4s,1)
+    cell_data_number = cell_data_number + size(fesim%elemente%quad4s,1) * 5
+  END IF
   
   WRITE(vtkOutFile, '(A6,I8,X,I8)') 'CELLS ', cell_number, cell_data_number
   
@@ -124,6 +134,18 @@ SUBROUTINE vtkoutmesh(fesim)
   IF (ALLOCATED(fesim%elemente%lsolid20s) .EQ. .TRUE.) THEN
     DO ii = 1, size(fesim%elemente%lsolid20s,1)
       WRITE(vtkOutFile, '(20(I10,X),I10)') 20, (fesim%elemente%lsolid20s(ii)%nids(jj)-1,jj=1,20)
+    END DO
+  END IF
+
+  IF (ALLOCATED(fesim%elemente%lsolid8s) .EQ. .TRUE.) THEN
+    DO ii = 1, size(fesim%elemente%lsolid8s,1)
+      WRITE(vtkOutFile, '(8(I10,X),I10)') 8, (fesim%elemente%lsolid8s(ii)%nids(jj)-1,jj=1,8)
+    END DO
+  END IF
+
+  IF (ALLOCATED(fesim%elemente%quad4s) .EQ. .TRUE.) THEN
+    DO ii = 1, size(fesim%elemente%quad4s,1)
+      WRITE(vtkOutFile, '(4(I10,X),I10)') 4, (fesim%elemente%quad4s(ii)%nids(jj)-1,jj=1,4)
     END DO
   END IF
  
@@ -147,6 +169,20 @@ SUBROUTINE vtkoutmesh(fesim)
     DO ii = 1, size(fesim%elemente%lsolid20s,1)
       ! Cell type 25: quadratic hexahedron
       WRITE(vtkOutFile, '(I10)') 25
+    END DO
+  END IF
+
+  IF (ALLOCATED(fesim%elemente%lsolid8s) .EQ. .TRUE.) THEN
+    DO ii = 1, size(fesim%elemente%lsolid8s,1)
+      ! Cell type 12: hexahedron
+      WRITE(vtkOutFile, '(I10)') 12
+    END DO
+  END IF
+
+  IF (ALLOCATED(fesim%elemente%quad4s) .EQ. .TRUE.) THEN
+    DO ii = 1, size(fesim%elemente%quad4s,1)
+      ! Cell type 9: quad
+      WRITE(vtkOutFile, '(I10)') 9
     END DO
   END IF
   

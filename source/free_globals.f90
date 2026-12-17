@@ -47,8 +47,12 @@ subroutine free_globals()
 !
   integer  :: err_code=0
 
+  if (allocated(mpi_node_proc_dist) .eq. .true.) deallocate(mpi_node_proc_dist)
+  if (allocated(mpi_beam2_proc_dist) .eq. .true.) deallocate(mpi_beam2_proc_dist)
   if (allocated(mpi_quad8_proc_dist) .eq. .true.) deallocate(mpi_quad8_proc_dist)
   if (allocated(mpi_lsolid20_proc_dist) .eq. .true.) deallocate(mpi_lsolid20_proc_dist)
+  if (allocated(mpi_lsolid8_proc_dist) .eq. .true.) deallocate(mpi_lsolid8_proc_dist)
+  if (allocated(mpi_quad4_proc_dist) .eq. .true.) deallocate(mpi_quad4_proc_dist)
 !
 ! =================================================================================================
 !

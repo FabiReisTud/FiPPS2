@@ -79,6 +79,12 @@ if (fesim%is_contact_node_quad8 .EQ. .TRUE.) then
   end do
 end if
 
+if (fesim%is_contact_node_quad4 .EQ. .TRUE.) then
+  do ii = 1,size(fesim%randbedingungen%contact_node_quad4, 1)
+    num_impcs = num_impcs + size(fesim%randbedingungen%contact_node_quad4(ii)%nodeIDs, 1) * numMpcPerContact
+  end do
+end if
+
 if (fesim%is_contact_node_beam2 .EQ. .TRUE.) then
   do ii = 1,size(fesim%randbedingungen%contact_node_beam2, 1)
     num_impcs = num_impcs + size(fesim%randbedingungen%contact_node_beam2(ii)%nodeIDs, 1) * numMpcPerContact
@@ -88,6 +94,12 @@ end if
 if (fesim%is_contact_node_lsolid20 .EQ. .TRUE.) then
   do ii = 1,size(fesim%randbedingungen%contact_node_lsolid20, 1)
     num_impcs = num_impcs + size(fesim%randbedingungen%contact_node_lsolid20(ii)%nodeIDs, 1) * numMpcPerContactSolidElement
+  end do
+end if
+
+if (fesim%is_contact_node_lsolid8 .EQ. .TRUE.) then
+  do ii = 1,size(fesim%randbedingungen%contact_node_lsolid8, 1)
+    num_impcs = num_impcs + size(fesim%randbedingungen%contact_node_lsolid8(ii)%nodeIDs, 1) * numMpcPerContactSolidElement
   end do
 end if
 
@@ -148,12 +160,20 @@ if (num_impcs .gt. 0) then
     call impc_contact_node_quad8(fesim,ind_offset)
   end if
 
+  if (fesim%is_contact_node_quad4 .EQ. .TRUE.) then
+    call impc_contact_node_quad4(fesim,ind_offset)
+  end if
+
   if (fesim%is_contact_node_beam2 .EQ. .TRUE.) then
     call impc_contact_node_beam2(fesim,ind_offset)
   end if
 
   if (fesim%is_contact_node_lsolid20 .EQ. .TRUE.) then
     call impc_contact_node_lsolid20(fesim,ind_offset)
+  end if
+
+  if (fesim%is_contact_node_lsolid8 .EQ. .TRUE.) then
+    call impc_contact_node_lsolid8(fesim,ind_offset)
   end if
   
 end if

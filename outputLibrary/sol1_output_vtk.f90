@@ -58,7 +58,8 @@ subroutine sol1_output_vtk(fesim,Utot,scloop)
   double precision, dimension(:,:), allocatable           :: princStrain, princStress
   double precision, dimension(:,:), allocatable           :: princStrain_elem, princStress_elem
   double precision, dimension(:), allocatable             :: nodal_temperatures
-  double precision, dimension(:), allocatable             :: beam2temps, quad8temps, lsolid20temps
+  double precision, dimension(:), allocatable             :: beam2temps, quad8temps, lsolid20temps, lsolid8temps, quad4temps
+  integer                                                 :: n_beam2, n_quad8, n_l20, n_lsolid8, n_quad4
   double precision, dimension(:), allocatable             :: resFac
   double precision, dimension(:), allocatable             :: tseVec, tseElementalVec
   double precision, dimension(:), allocatable             :: thermal_force
@@ -89,10 +90,18 @@ subroutine sol1_output_vtk(fesim,Utot,scloop)
     call get_node_temperatures(fesim,fesim%lasten%subcases(scloop)%loadid, nodal_temperatures)
   end if
 
-  allocate(beam2temps(size(fesim%elemente%beam2s,1)), quad8temps(size(fesim%elemente%quad8s,1)), lsolid20temps(size(fesim%elemente%lsolid20s,1)))
+  n_beam2 = 0; n_quad8 = 0; n_l20 = 0; n_lsolid8 = 0; n_quad4 = 0
+  if (allocated(fesim%elemente%beam2s)) n_beam2 = size(fesim%elemente%beam2s,1)
+  if (allocated(fesim%elemente%quad8s)) n_quad8 = size(fesim%elemente%quad8s,1)
+  if (allocated(fesim%elemente%lsolid20s)) n_l20 = size(fesim%elemente%lsolid20s,1)
+  if (allocated(fesim%elemente%lsolid8s)) n_lsolid8 = size(fesim%elemente%lsolid8s,1)
+  if (allocated(fesim%elemente%quad4s)) n_quad4 = size(fesim%elemente%quad4s,1)
+  allocate(beam2temps(n_beam2), quad8temps(n_quad8), lsolid20temps(n_l20), lsolid8temps(n_lsolid8), quad4temps(n_quad4))
   beam2temps = 0.d0
   quad8temps = 0.d0
   lsolid20temps = 0.d0
+  lsolid8temps = 0.d0
+  quad4temps = 0.d0
 
   ! Get elemental temperatures at beam2 elements
   if (fesim%is_beam2temp .eqv. .true.) call get_beam2_temperatures(fesim, fesim%lasten%subcases(scloop)%loadid, beam2temps)
@@ -100,8 +109,12 @@ subroutine sol1_output_vtk(fesim,Utot,scloop)
   if (fesim%is_quad8temp .eqv. .true.) call get_quad8_temperatures(fesim, fesim%lasten%subcases(scloop)%loadid, quad8temps)
   ! Get elemental temperatures at lsolid20 elements
   if (fesim%is_lsolid20temp .eqv. .true.) call get_lsolid20_temperatures(fesim, fesim%lasten%subcases(scloop)%loadid, lsolid20temps)
+  ! Get elemental temperatures at lsolid8 elements
+  if (fesim%is_lsolid8temp .eqv. .true.) call get_lsolid8_temperatures(fesim, fesim%lasten%subcases(scloop)%loadid, lsolid8temps)
+  ! Get elemental temperatures at quad4 elements
+  if (fesim%is_quad4temp .eqv. .true.) call get_quad4_temperatures(fesim, fesim%lasten%subcases(scloop)%loadid, quad4temps)
   
-    if (fesim%is_beam2 == .true.) then
+    if (fesim%is_beam2 == .true. .and. n_beam2 > 0) then
     
       allocate(stress(fesim%num_elements, 7),thermal_force(fesim%num_elements),thermal_stress(fesim%num_elements))
 
@@ -167,7 +180,7 @@ subroutine sol1_output_vtk(fesim,Utot,scloop)
 
     end if
 
-    if (fesim%is_quad8 == .true.) then
+    if (fesim%is_quad8 == .true. .and. n_quad8 > 0) then
     
       ! Elementergebnisse ausgeben
       
@@ -362,7 +375,7 @@ subroutine sol1_output_vtk(fesim,Utot,scloop)
 
     end if
 
-    if ( fesim%is_lsolid20  == .true.) then
+    if ( fesim%is_lsolid20  == .true. .and. n_l20 > 0) then
       
       ! Knotenergebnisse ausgeben
 
@@ -419,7 +432,7 @@ subroutine sol1_output_vtk(fesim,Utot,scloop)
       deallocate(princStrain)
       
       ! if temperature loads are specified
-      if ((fesim%is_temperature .EQ. .TRUE.) .OR. (fesim%is_beam2temp .EQ. .TRUE.) .OR. (fesim%is_quad8temp .EQ. .TRUE.) .OR. (fesim%is_lsolid20temp .EQ. .TRUE.)) then
+      if ((fesim%is_temperature .EQ. .TRUE.) .OR. (fesim%is_beam2temp .EQ. .TRUE.) .OR. (fesim%is_quad8temp .EQ. .TRUE.) .OR. (fesim%is_lsolid20temp .EQ. .TRUE.) .OR. (fesim%is_lsolid8temp .EQ. .TRUE.) .OR. (fesim%is_quad4temp .EQ. .TRUE.)) then
         ! write total strain
         call vtkoutpointscalar(strain(:,1), fesim%num_nodes, 'l20_tt_strain_x')
         
@@ -498,7 +511,7 @@ subroutine sol1_output_vtk(fesim,Utot,scloop)
       
       deallocate(princStrain_elem)
 
-      if ((fesim%is_temperature .EQ. .TRUE.) .OR. (fesim%is_beam2temp .EQ. .TRUE.) .OR. (fesim%is_quad8temp .EQ. .TRUE.) .OR. (fesim%is_lsolid20temp .EQ. .TRUE.)) then
+      if ((fesim%is_temperature .EQ. .TRUE.) .OR. (fesim%is_beam2temp .EQ. .TRUE.) .OR. (fesim%is_quad8temp .EQ. .TRUE.) .OR. (fesim%is_lsolid20temp .EQ. .TRUE.) .OR. (fesim%is_lsolid8temp .EQ. .TRUE.) .OR. (fesim%is_quad4temp .EQ. .TRUE.)) then
         ! write total strain
         call vtkoutcelldata(strain_elem(:,1), fesim%num_elements, 'l20_tt_strain_x')
         
@@ -578,7 +591,177 @@ subroutine sol1_output_vtk(fesim,Utot,scloop)
       
     end if
   
-  deallocate(nodal_temperatures, beam2temps, quad8temps, lsolid20temps)
+  if (fesim%is_lsolid8 == .true. .and. n_lsolid8 > 0) then
+    allocate(th_strain(fesim%num_nodes, 6))
+    allocate(strain(fesim%num_nodes, 6))
+    allocate(mec_strain(fesim%num_nodes, 6))
+    allocate(stress(fesim%num_nodes, 6))
+    allocate(th_strain_elem(fesim%num_elements, 6))
+    allocate(strain_elem(fesim%num_elements, 6))
+    allocate(mec_strain_elem(fesim%num_elements, 6))
+    allocate(stress_elem(fesim%num_elements, 6))
+    allocate(princStress(fesim%num_nodes,4))
+    allocate(princStrain(fesim%num_nodes,4))
+    allocate(princStress_elem(fesim%num_elements,4))
+    allocate(princStrain_elem(fesim%num_elements,4))
+    strain = 0.d0; th_strain = 0.d0; mec_strain = 0.d0; stress = 0.d0
+    th_strain_elem = 0.d0; strain_elem = 0.d0; mec_strain_elem = 0.d0; stress_elem = 0.d0
+    princStress = 0.d0; princStrain = 0.d0; princStress_elem = 0.d0; princStrain_elem = 0.d0
+    call lsolid8_strains_stresses(fesim, Utot(:), nodal_temperatures, lsolid8temps, mec_strain, th_strain, strain, stress, princStrain, princStress, mec_strain_elem, th_strain_elem, strain_elem, stress_elem, princStrain_elem, princStress_elem, scloop)
+    call vtkoutpointscalar(mec_strain(:,1), fesim%num_nodes, 'lsolid8_me_strain_x')
+    call vtkoutpointscalar(mec_strain(:,2), fesim%num_nodes, 'lsolid8_me_strain_y')
+    call vtkoutpointscalar(mec_strain(:,3), fesim%num_nodes, 'lsolid8_me_strain_z')
+    call vtkoutpointscalar(mec_strain(:,4), fesim%num_nodes, 'lsolid8_me_strain_yz')
+    call vtkoutpointscalar(mec_strain(:,5), fesim%num_nodes, 'lsolid8_me_strain_xz')
+    call vtkoutpointscalar(mec_strain(:,6), fesim%num_nodes, 'lsolid8_me_strain_xy')
+    deallocate(mec_strain)
+    call vtkoutpointscalar(princStrain(:,1), fesim%num_nodes, 'lsolid8_me_strain_1')
+    call vtkoutpointscalar(princStrain(:,2), fesim%num_nodes, 'lsolid8_me_strain_2')
+    call vtkoutpointscalar(princStrain(:,3), fesim%num_nodes, 'lsolid8_me_strain_3')
+    call vtkoutpointscalar(princStrain(:,4), fesim%num_nodes, 'lsolid8_me_strain_Int')
+    deallocate(princStrain)
+    if ((fesim%is_temperature .EQ. .TRUE.) .OR. (fesim%is_lsolid8temp .EQ. .TRUE.) .OR. (fesim%is_beam2temp .EQ. .TRUE.) .OR. (fesim%is_quad8temp .EQ. .TRUE.) .OR. (fesim%is_lsolid20temp .EQ. .TRUE.) .OR. (fesim%is_quad4temp .EQ. .TRUE.)) then
+      call vtkoutpointscalar(strain(:,1), fesim%num_nodes, 'lsolid8_tt_strain_x')
+      call vtkoutpointscalar(strain(:,2), fesim%num_nodes, 'lsolid8_tt_strain_y')
+      call vtkoutpointscalar(strain(:,3), fesim%num_nodes, 'lsolid8_tt_strain_z')
+      call vtkoutpointscalar(strain(:,4), fesim%num_nodes, 'lsolid8_tt_strain_yz')
+      call vtkoutpointscalar(strain(:,5), fesim%num_nodes, 'lsolid8_tt_strain_xz')
+      call vtkoutpointscalar(strain(:,6), fesim%num_nodes, 'lsolid8_tt_strain_xy')
+      call vtkoutpointscalar(th_strain(:,1), fesim%num_nodes, 'lsolid8_th_strain_x')
+      call vtkoutpointscalar(th_strain(:,2), fesim%num_nodes, 'lsolid8_th_strain_y')
+      call vtkoutpointscalar(th_strain(:,3), fesim%num_nodes, 'lsolid8_th_strain_z')
+      call vtkoutpointscalar(th_strain(:,4), fesim%num_nodes, 'lsolid8_th_strain_yz')
+      call vtkoutpointscalar(th_strain(:,5), fesim%num_nodes, 'lsolid8_th_strain_xz')
+      call vtkoutpointscalar(th_strain(:,6), fesim%num_nodes, 'lsolid8_th_strain_xy')
+    end if
+    deallocate(strain); deallocate(th_strain)
+    call vtkoutpointscalar(stress(:,1), fesim%num_nodes, 'lsolid8_stress_x')
+    call vtkoutpointscalar(stress(:,2), fesim%num_nodes, 'lsolid8_stress_y')
+    call vtkoutpointscalar(stress(:,3), fesim%num_nodes, 'lsolid8_stress_z')
+    call vtkoutpointscalar(stress(:,4), fesim%num_nodes, 'lsolid8_stress_yz')
+    call vtkoutpointscalar(stress(:,5), fesim%num_nodes, 'lsolid8_stress_xz')
+    call vtkoutpointscalar(stress(:,6), fesim%num_nodes, 'lsolid8_stress_xy')
+    deallocate(stress)
+    call vtkoutpointscalar(princStress(:,1), fesim%num_nodes, 'lsolid8_stress_1')
+    call vtkoutpointscalar(princStress(:,2), fesim%num_nodes, 'lsolid8_stress_2')
+    call vtkoutpointscalar(princStress(:,3), fesim%num_nodes, 'lsolid8_stress_3')
+    call vtkoutpointscalar(princStress(:,4), fesim%num_nodes, 'lsolid8_stress_vM')
+    deallocate(princStress)
+    call vtkoutcelldata(mec_strain_elem(:,1), fesim%num_elements, 'lsolid8_me_strain_x')
+    call vtkoutcelldata(mec_strain_elem(:,2), fesim%num_elements, 'lsolid8_me_strain_y')
+    call vtkoutcelldata(mec_strain_elem(:,3), fesim%num_elements, 'lsolid8_me_strain_z')
+    call vtkoutcelldata(mec_strain_elem(:,4), fesim%num_elements, 'lsolid8_me_strain_yz')
+    call vtkoutcelldata(mec_strain_elem(:,5), fesim%num_elements, 'lsolid8_me_strain_xz')
+    call vtkoutcelldata(mec_strain_elem(:,6), fesim%num_elements, 'lsolid8_me_strain_xy')
+    deallocate(mec_strain_elem)
+    call vtkoutcelldata(princStrain_elem(:,1), fesim%num_elements, 'lsolid8_me_strain_1')
+    call vtkoutcelldata(princStrain_elem(:,2), fesim%num_elements, 'lsolid8_me_strain_2')
+    call vtkoutcelldata(princStrain_elem(:,3), fesim%num_elements, 'lsolid8_me_strain_3')
+    call vtkoutcelldata(princStrain_elem(:,4), fesim%num_elements, 'lsolid8_me_strain_Int')
+    deallocate(princStrain_elem)
+    if ((fesim%is_temperature .EQ. .TRUE.) .OR. (fesim%is_lsolid8temp .EQ. .TRUE.) .OR. (fesim%is_beam2temp .EQ. .TRUE.) .OR. (fesim%is_quad8temp .EQ. .TRUE.) .OR. (fesim%is_lsolid20temp .EQ. .TRUE.) .OR. (fesim%is_quad4temp .EQ. .TRUE.)) then
+      call vtkoutcelldata(strain_elem(:,1), fesim%num_elements, 'lsolid8_tt_strain_x')
+      call vtkoutcelldata(strain_elem(:,2), fesim%num_elements, 'lsolid8_tt_strain_y')
+      call vtkoutcelldata(strain_elem(:,3), fesim%num_elements, 'lsolid8_tt_strain_z')
+      call vtkoutcelldata(strain_elem(:,4), fesim%num_elements, 'lsolid8_tt_strain_yz')
+      call vtkoutcelldata(strain_elem(:,5), fesim%num_elements, 'lsolid8_tt_strain_xz')
+      call vtkoutcelldata(strain_elem(:,6), fesim%num_elements, 'lsolid8_tt_strain_xy')
+      call vtkoutcelldata(th_strain_elem(:,1), fesim%num_elements, 'lsolid8_th_strain_x')
+      call vtkoutcelldata(th_strain_elem(:,2), fesim%num_elements, 'lsolid8_th_strain_y')
+      call vtkoutcelldata(th_strain_elem(:,3), fesim%num_elements, 'lsolid8_th_strain_z')
+      call vtkoutcelldata(th_strain_elem(:,4), fesim%num_elements, 'lsolid8_th_strain_yz')
+      call vtkoutcelldata(th_strain_elem(:,5), fesim%num_elements, 'lsolid8_th_strain_xz')
+      call vtkoutcelldata(th_strain_elem(:,6), fesim%num_elements, 'lsolid8_th_strain_xy')
+    end if
+    deallocate(strain_elem); deallocate(th_strain_elem)
+    call vtkoutcelldata(stress_elem(:,1), fesim%num_elements, 'lsolid8_stress_x')
+    call vtkoutcelldata(stress_elem(:,2), fesim%num_elements, 'lsolid8_stress_y')
+    call vtkoutcelldata(stress_elem(:,3), fesim%num_elements, 'lsolid8_stress_z')
+    call vtkoutcelldata(stress_elem(:,4), fesim%num_elements, 'lsolid8_stress_yz')
+    call vtkoutcelldata(stress_elem(:,5), fesim%num_elements, 'lsolid8_stress_xz')
+    call vtkoutcelldata(stress_elem(:,6), fesim%num_elements, 'lsolid8_stress_xy')
+    deallocate(stress_elem)
+    call vtkoutcelldata(princStress_elem(:,1), fesim%num_elements, 'lsolid8_stress_1')
+    call vtkoutcelldata(princStress_elem(:,2), fesim%num_elements, 'lsolid8_stress_2')
+    call vtkoutcelldata(princStress_elem(:,3), fesim%num_elements, 'lsolid8_stress_3')
+    call vtkoutcelldata(princStress_elem(:,4), fesim%num_elements, 'lsolid8_stress_vM')
+    deallocate(princStress_elem)
+    allocate(resFac(fesim%num_elements),layNum(fesim%num_elements),failTyp(fesim%num_elements))
+    resFac = 0.d0; layNum = -1
+    call lsolid8_results_elem_lay(fesim, Utot(:), nodal_temperatures, lsolid8temps, resFac, layNum, failTyp, scloop)
+    call vtkoutcelldata(resFac, fesim%num_elements, 'lsolid8_ReserveFactor')
+    call vtkoutcelldata_int(layNum, size(layNum,1), 'lsolid8_LayerNumber')
+    call vtkoutcelldata_int(failTyp, size(failTyp,1), 'lsolid8_FailureType')
+    deallocate(resFac, layNum, failTyp)
+    if (fesim%calculateElementalTSE .eqv. .true.) then
+      allocate(tseElementalVec(fesim%num_elements))
+      tseElementalVec = 0.d0
+      call lsolid8_strainEnergy_control(fesim, Utot(:), scloop, tseElementalVec)
+      call vtkoutcelldata(tseElementalVec, fesim%num_elements, 'lsolid8_TotalStrainEnergy')
+      deallocate(tseElementalVec)
+    end if
+  end if
+
+  if (fesim%is_quad4 == .true. .and. n_quad4 > 0) then
+    allocate(strain(fesim%num_elements, 6))
+    allocate(stress(fesim%num_elements, 6))
+    strain = 0.d0; stress = 0.d0
+    call quad4_results_elem(fesim, Utot(:), nodal_temperatures, quad4temps, strain, stress, fesim%shellResPos, 0, .false.)
+    allocate(resFac(fesim%num_elements),layNum(fesim%num_elements),failTyp(fesim%num_elements))
+    resFac = 0.d0; layNum = -1
+    call quad4_results_elem_lay(fesim, Utot(:), nodal_temperatures, quad4temps, resFac, layNum, failTyp)
+    do elem = 1, size(fesim%elemente%quad4s,1)
+      if (fesim%elemente%quad4s(elem)%propType == 1) then
+        call getRF_mat1(stress(fesim%elemente%quad4s(elem)%eid,1:3), strain(fesim%elemente%quad4s(elem)%eid,1:3), &
+             fesim%eigenschaften%pshells(fesim%elemente%quad4s(elem)%int_pid)%intMat1ID, &
+             resFac(fesim%elemente%quad4s(elem)%eid), failTyp(fesim%elemente%quad4s(elem)%eid), &
+             fesim%versagenskriterien, fesim%materialien%mat1s)
+        layNum(fesim%elemente%quad4s(elem)%eid) = 0
+      end if
+    end do
+    if (fesim%calculateElementalTSE .eqv. .true.) then
+      allocate(tseElementalVec(fesim%num_elements))
+      tseElementalVec = 0.d0
+      call quad4_strainEnergy_control(fesim, Utot(:), nodal_temperatures, quad4temps, tseElementalVec)
+      call vtkoutcelldata(tseElementalVec, fesim%num_elements, 'quad4_TotalStrainEnergy')
+      deallocate(tseElementalVec)
+    end if
+    call vtkoutcelldata(resFac, fesim%num_elements, 'quad4_ReserveFactor')
+    call vtkoutcelldata_int(layNum, size(layNum,1), 'quad4_LayerNumber')
+    call vtkoutcelldata_int(failTyp, size(failTyp,1), 'quad4_FailureType')
+    deallocate(resFac, layNum, failTyp)
+    call vtkoutcelldata(strain(:,1), fesim%num_elements, 'quad4_strain_x')
+    call vtkoutcelldata(strain(:,2), fesim%num_elements, 'quad4_strain_y')
+    call vtkoutcelldata(strain(:,3), fesim%num_elements, 'quad4_strain_xy')
+    call vtkoutcelldata(strain(:,4), fesim%num_elements, 'quad4_strain_1')
+    call vtkoutcelldata(strain(:,5), fesim%num_elements, 'quad4_strain_2')
+    call vtkoutcelldata(strain(:,6), fesim%num_elements, 'quad4_strain_int')
+    call vtkoutcelldata(stress(:,1), fesim%num_elements, 'quad4_stress_x')
+    call vtkoutcelldata(stress(:,2), fesim%num_elements, 'quad4_stress_y')
+    call vtkoutcelldata(stress(:,3), fesim%num_elements, 'quad4_stress_xy')
+    call vtkoutcelldata(stress(:,4), fesim%num_elements, 'quad4_stress_1')
+    call vtkoutcelldata(stress(:,5), fesim%num_elements, 'quad4_stress_2')
+    call vtkoutcelldata(stress(:,6), fesim%num_elements, 'quad4_stress_vMises')
+    deallocate(stress); deallocate(strain)
+    allocate(strain(fesim%num_nodes, 6), stress(fesim%num_nodes, 6))
+    strain = 0.d0; stress = 0.d0
+    call quad4_results_node(fesim, Utot(:), nodal_temperatures, quad4temps, strain, stress, fesim%shellResPos, 0)
+    call vtkoutpointscalar(strain(:,1), fesim%num_nodes, 'quad4_strain_x')
+    call vtkoutpointscalar(strain(:,2), fesim%num_nodes, 'quad4_strain_y')
+    call vtkoutpointscalar(strain(:,3), fesim%num_nodes, 'quad4_strain_xy')
+    call vtkoutpointscalar(strain(:,4), fesim%num_nodes, 'quad4_strain_1')
+    call vtkoutpointscalar(strain(:,5), fesim%num_nodes, 'quad4_strain_2')
+    call vtkoutpointscalar(strain(:,6), fesim%num_nodes, 'quad4_strain_int')
+    call vtkoutpointscalar(stress(:,1), fesim%num_nodes, 'quad4_stress_x')
+    call vtkoutpointscalar(stress(:,2), fesim%num_nodes, 'quad4_stress_y')
+    call vtkoutpointscalar(stress(:,3), fesim%num_nodes, 'quad4_stress_xy')
+    call vtkoutpointscalar(stress(:,4), fesim%num_nodes, 'quad4_stress_1')
+    call vtkoutpointscalar(stress(:,5), fesim%num_nodes, 'quad4_stress_2')
+    call vtkoutpointscalar(stress(:,6), fesim%num_nodes, 'quad4_stress_vM')
+    deallocate(stress, strain)
+  end if
+
+  deallocate(nodal_temperatures, beam2temps, quad8temps, lsolid20temps, lsolid8temps, quad4temps)
   
 !
 ! =================================================================================================

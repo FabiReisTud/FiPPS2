@@ -394,11 +394,18 @@ end interface
         call bcast_internals(fesim%internals,fesim%num_dof)
 
         if (scloop .GT. 1) then
-            if (fesim%is_lsolid20 == .true.) then
+            if (fesim%is_lsolid20 == .true. .or. fesim%is_lsolid8 == .true.) then
                 if (rank .eq. 0) then
-                    if (textoutput .eq. .true.) write(*,*) 'START - Aktualisiere LSolid20 Eigenschaften'
-                    call lsolid20_prepareProperties(fesim,scloop)
-                    if (textoutput .eq. .true.) write(*,*) 'ENDE  - Aktualisiere LSolid20 Eigenschaften'
+                    if (fesim%is_lsolid20 == .true.) then
+                        if (textoutput .eq. .true.) write(*,*) 'START - Aktualisiere LSolid20 Eigenschaften'
+                        call lsolid20_prepareProperties(fesim,scloop)
+                        if (textoutput .eq. .true.) write(*,*) 'ENDE  - Aktualisiere LSolid20 Eigenschaften'
+                    end if
+                    if (fesim%is_lsolid8 == .true.) then
+                        if (textoutput .eq. .true.) write(*,*) 'START - Aktualisiere Lsolid8 Eigenschaften'
+                        call lsolid8_prepareProperties(fesim,scloop)
+                        if (textoutput .eq. .true.) write(*,*) 'ENDE  - Aktualisiere Lsolid8 Eigenschaften'
+                    end if
                 end if
 
                 WRITE(*,*) 'Verteile Eigenschaften'

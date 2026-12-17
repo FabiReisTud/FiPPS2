@@ -3,9 +3,9 @@
 !  static analyses as well as linearized stability analyses. It is inherently
 !  coupled to the open-source panel method APAME for providing fluid-structure-
 !  interaction capabilites.
-!    
+!
 !  Copyright (C) 2024 TUD Dresden University of Technology
-! 
+!
 !  This file is part of FiPPS².
 !
 !  FiPPS² is free software: you can redistribute it and/or modify
@@ -82,10 +82,10 @@ double precision, dimension(6,6) :: T
  ! Get cosine matrix for transforming material stiffness matrix from element to
  ! global coordinate system;
  call cosinematrix_esys(fesim,J,cid,E)
- 
+
  ! Get Transformation matrix T
- call lsolid20_transformation_matrix(E,T)
- 
+ call lsolid_transformation_matrix(E,T)
+
  ! Transform material stiffness matrix
  C_glob = matmul(transpose(T),matmul(C_elem,T))
 !
@@ -96,13 +96,13 @@ double precision, dimension(6,6) :: T
 9999 continue
 
 if (err_code /= 0) then
-   
+
    write(*,*)                      'An error occured in subroutine'
    write(*,*)                      'transform_eg_cmat'
    write(*,'(A,I2)',advance='YES') ' Errorcode: ', err_code
    write(*,*)                      'exit program '
    stop
-   
+
 end if
 
 return

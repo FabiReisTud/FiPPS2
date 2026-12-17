@@ -49,6 +49,8 @@ type lasten_type
   type (elementtemp_type), allocatable  :: beam2temps (:)
   type (elementtemp_type), allocatable  :: quad8temps (:)
   type (elementtemp_type), allocatable  :: lsolid20temps (:)
+  type (elementtemp_type), allocatable  :: lsolid8temps (:)
+  type (elementtemp_type), allocatable  :: quad4temps (:)
   type (subcase_type), allocatable      :: subcases (:)
 end type lasten_type
 
@@ -279,6 +281,8 @@ contains
     if (allocated(lasten%beam2temps)    .eq. .true.) deallocate(lasten%beam2temps)
     if (allocated(lasten%quad8temps)    .eq. .true.) deallocate(lasten%quad8temps)
     if (allocated(lasten%lsolid20temps) .eq. .true.) deallocate(lasten%lsolid20temps)
+    if (allocated(lasten%lsolid8temps)   .eq. .true.) deallocate(lasten%lsolid8temps)
+    if (allocated(lasten%quad4temps)   .eq. .true.) deallocate(lasten%quad4temps)
     if (allocated(lasten%subcases)      .eq. .true.) deallocate(lasten%subcases)
 
   end subroutine free_mem_lasten

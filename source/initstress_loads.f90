@@ -71,6 +71,7 @@ integer, allocatable, dimension(:)               :: nop
 double precision, allocatable, dimension(:)      :: lth
 double precision                                 :: tth
 double precision                                 :: ncoords(20,3), initstrvec(60)
+double precision                                 :: ncoords8(8,3), initstrvec8(24)
 double precision                                 :: transMat(3,3)
 
 integer                                          :: err_code=0
@@ -86,6 +87,7 @@ integer                                          :: ii, jj, nodeID
 ! Calculation
 !
  ! Loop over Lsolid20 elements
+ if (allocated(fesim%elemente%lsolid20s)) then
  do ii = 1,size(fesim%elemente%lsolid20s,1)
  
    ! Get coordinates of element nodes
@@ -130,6 +132,37 @@ integer                                          :: ii, jj, nodeID
    deallocate(lth,nop)
   
  end do
+ end if
+
+ ! Loop over Lsolid8 elements
+ if (allocated(fesim%elemente%lsolid8s)) then
+ do ii = 1,size(fesim%elemente%lsolid8s,1)
+   do jj = 1,8
+     ncoords8(jj,1:3) = fesim%knoten%nodes(fesim%elemente%lsolid8s(ii)%nids(jj))%coords(1:3)
+   end do
+   nlay = fesim%eigenschaften%plsolids(fesim%elemente%lsolid8s(ii)%int_pid)%lay
+   allocate(lth(nlay), nop(nlay))
+   lth = fesim%eigenschaften%plsolids(fesim%elemente%lsolid8s(ii)%int_pid)%lth(:)
+   tth = fesim%eigenschaften%plsolids(fesim%elemente%lsolid8s(ii)%int_pid)%tth
+   nop = fesim%eigenschaften%plsolids(fesim%elemente%lsolid8s(ii)%int_pid)%nop(:)
+   call lsolid8_initstressvec(fesim,ii,nlay,lth,tth,ncoords8,nip,nop,initstrvec8)
+   do jj = 1,8
+     nodeID = fesim%elemente%lsolid8s(ii)%nids(jj)
+     ind_begin = (jj-1)*3+1
+     ind_end = ind_begin+2
+     lvec_begin = (nodeID-1)*ndof+1
+     lvec_end = lvec_begin+2
+     if (fesim%knoten%nodes(nodeID)%cid .NE. 0) then
+       transMat(1:3,1:3) = fesim%koordinatensysteme%coords(fesim%knoten%nodes(nodeID)%cid)%transMat(1:3,1:3)
+       transMat = transpose(transMat)
+       initstrvec8(ind_begin:ind_end) = matmul(transMat,initstrvec8(ind_begin:ind_end))
+     end if
+     lvec(lvec_begin:lvec_end,pos) = lvec(lvec_begin:lvec_end,pos)-initstrvec8(ind_begin:ind_end)
+   end do
+   deallocate(lth,nop)
+ end do
+ end if
+
 !
 ! =================================================================================================
 !

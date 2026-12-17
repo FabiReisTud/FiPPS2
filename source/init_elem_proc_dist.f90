@@ -45,7 +45,7 @@ subroutine init_elem_proc_dist(fesim,mpisize)
   type(fe_simulation) :: fesim
   PetscMPIInt :: mpisize
   integer     :: ii, elem, offset
-  integer     :: node_num,beam2_num,quad8_num,lsolid20_num, num, rem
+  integer     :: node_num,beam2_num,quad8_num,lsolid20_num,lsolid8_num,quad4_num, num, rem
   integer, dimension(mpisize) :: elem_num_p_proc
 
   if (fesim%is_node .eq. .true.) then
@@ -157,6 +157,56 @@ subroutine init_elem_proc_dist(fesim,mpisize)
     do ii = 2, mpisize
       do elem = offset+1, offset+elem_num_p_proc(ii)
         mpi_lsolid20_proc_dist(elem) = ii-1
+      end do
+      offset = offset + elem_num_p_proc(ii)
+    end do
+
+  end if
+
+  if (fesim%is_lsolid8 .eq. .true.) then
+
+    lsolid8_num = size(fesim%elemente%lsolid8s,1)
+    if (allocated(mpi_lsolid8_proc_dist) .eq. .true.) deallocate(mpi_lsolid8_proc_dist)
+    allocate(mpi_lsolid8_proc_dist(lsolid8_num))
+
+    mpi_lsolid8_proc_dist = 0
+
+    num = lsolid8_num / mpisize
+    rem = MOD(lsolid8_num,mpisize)
+    elem_num_p_proc = num
+    do ii = 1, rem
+      elem_num_p_proc(ii) = elem_num_p_proc(ii) + 1
+    end do
+
+    offset = elem_num_p_proc(1)
+    do ii = 2, mpisize
+      do elem = offset+1, offset+elem_num_p_proc(ii)
+        mpi_lsolid8_proc_dist(elem) = ii-1
+      end do
+      offset = offset + elem_num_p_proc(ii)
+    end do
+
+  end if
+
+  if (fesim%is_quad4 .eq. .true.) then
+
+    quad4_num = size(fesim%elemente%quad4s,1)
+    if (allocated(mpi_quad4_proc_dist) .eq. .true.) deallocate(mpi_quad4_proc_dist)
+    allocate(mpi_quad4_proc_dist(quad4_num))
+
+    mpi_quad4_proc_dist = 0
+
+    num = quad4_num / mpisize
+    rem = MOD(quad4_num,mpisize)
+    elem_num_p_proc = num
+    do ii = 1, rem
+      elem_num_p_proc(ii) = elem_num_p_proc(ii) + 1
+    end do
+
+    offset = elem_num_p_proc(1)
+    do ii = 2, mpisize
+      do elem = offset+1, offset+elem_num_p_proc(ii)
+        mpi_quad4_proc_dist(elem) = ii-1
       end do
       offset = offset + elem_num_p_proc(ii)
     end do

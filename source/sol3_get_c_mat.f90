@@ -102,6 +102,40 @@ interface
     double precision, intent(out), dimension(2,2) :: c_elem !< 2x2-Element conduction matrix
   end subroutine
 
+  subroutine sol3_tlsolid8_cond(fesim,node_coords,node_ids,int_pid,lsolid8Num,elemNum,k,c_elem)
+    use integration_schemes
+    use fesimulation_typen
+    implicit none
+    type(fe_simulation), intent(in)      :: fesim
+    double precision, intent(in)         :: node_coords(8,3)
+    integer, intent(in)                  :: node_ids(8)
+    integer, intent(in)                  :: int_pid
+    integer, intent(in)                  :: lsolid8Num, elemNum
+    type(thermal_curve_type), intent(in) :: k
+    double precision, intent(out)        :: c_elem(8,8)
+  end subroutine sol3_tlsolid8_cond
+
+  subroutine sol3_tquad4_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,Ni,tquad4Num,elemNum,k,thickness,tquad4_C)
+    use integration_schemes
+    use fesimulation_typen
+    implicit none
+    type(fe_simulation), intent(in)      :: fesim
+    double precision, intent(in)         :: node_coords(4,3), thickness
+    integer, intent(in)                  :: node_ids(4),N
+    double precision, intent(in)         :: xi_ip(:),eta_ip(:),w_xi(:),w_eta(:)
+    double precision, intent(in)         :: Ni(:,:)
+    integer, intent(in)                  :: tquad4Num, elemNum
+    type(thermal_curve_type), intent(in) :: k
+    double precision, intent(out), dimension(4,4) :: tquad4_C
+  end subroutine sol3_tquad4_cond
+
+  subroutine quad4_ansatzfunction_xieta(xi, eta, Ni, dNidxi, dNideta, d2Nidxi2, d2Nidxideta, d2Nidetadxi, d2Nideta2)
+      double precision, intent(in)                              :: xi, eta
+      double precision, dimension(4), optional, intent(out)     :: Ni
+      double precision, dimension(4), optional, intent(out)     :: dNidxi, dNideta
+      double precision, dimension(4), optional, intent(out)     :: d2Nidxi2, d2Nidxideta, d2Nidetadxi, d2Nideta2
+  end subroutine quad4_ansatzfunction_xieta
+
   subroutine hexa20_shapefunctions_xi_eta_zeta(xi,eta,zeta,Ni,dNidxi,dNideta,dNidzeta)
     !use
     use globale_variablen
@@ -143,7 +177,7 @@ double precision, allocatable       :: node_coords (:,:)
 double precision, allocatable       :: c_elem (:,:)
 Mat                                 :: preall ! preallocator for C
 
-integer                             :: ii,jj, kk,ll,e,lsolid20Num,quad8Num,beam2Num,elemNum=0
+integer                             :: ii,jj, kk,ll,e,lsolid20Num,quad8Num,beam2Num,lsolid8Num,quad4Num,elemNum=0
 PetscInt                            :: nlocal,nnodes_global,mpc_size
 integer                             :: err_code=0
 integer                             :: pid, tmidid
@@ -200,20 +234,21 @@ else
 end if
 ! Iter through all the elements
 ! Solid20s
-allocate(node_ids(20),node_coords(20,3),c_elem(20,20))
-! Get integration points
-N = 8
-allocate(xi_ip(N),eta_ip(N),zeta_ip(N),w_xi(N),w_eta(N),w_zeta(N))
-call integration_points_3d( 2, "Gauss",   xi_ip, w_xi, &
+if (fesim%is_lsolid20) then
+  allocate(node_ids(20),node_coords(20,3),c_elem(20,20))
+  ! Get integration points
+  N = 8
+  allocate(xi_ip(N),eta_ip(N),zeta_ip(N),w_xi(N),w_eta(N),w_zeta(N))
+  call integration_points_3d( 2, "Gauss",   xi_ip, w_xi, &
                             2, "Gauss",  eta_ip, w_eta, &
                             2, "Gauss", zeta_ip, w_zeta)
-! Get shape function for each Node at each integration point
-allocate(Ni(N,20))
-do jj=1,N
-  call hexa20_shapefunctions_xi_eta_zeta(xi_ip(jj), eta_ip(jj), zeta_ip(jj), Ni(jj,:))
-end do
-! Iter over lsolid20s
-do jj = 1,size(fesim%elemente%lsolid20s,1)
+  ! Get shape function for each Node at each integration point
+  allocate(Ni(N,20))
+  do jj=1,N
+    call hexa20_shapefunctions_xi_eta_zeta(xi_ip(jj), eta_ip(jj), zeta_ip(jj), Ni(jj,:))
+  end do
+  ! Iter over lsolid20s
+  do jj = 1,size(fesim%elemente%lsolid20s,1)
     if (mpi_lsolid20_proc_dist(jj) .NE. rank) cycle
     lsolid20Num = fesim%elemente%lsolid20s(jj)%eid
     pid = fesim%elemente%lsolid20s(jj)%pid ! PropertyID des Elements
@@ -224,9 +259,8 @@ do jj = 1,size(fesim%elemente%lsolid20s,1)
         exit
       end if
     end do
-    tmidid = fesim%thermal%propthermals(pid)%tmidid ! ID des Thermischen Materials initialisieren
     if (tmidid .EQ. 0) then
-       write(*,*) 'for quad8 number:                  ', quad8Num
+       write(*,*) 'for lsolid20 number:               ', lsolid20Num
        write(*,*) 'could not find property number:    ',pid
        err_code = 2
        goto 9999
@@ -241,7 +275,7 @@ do jj = 1,size(fesim%elemente%lsolid20s,1)
       end if
     end do
     if (.not. k_found) then
-      write(*,*) 'for quad8 number:                     ', quad8Num
+      write(*,*) 'for lsolid20 number:                  ', lsolid20Num
       write(*,*) 'property number:                      ',pid
       write(*,*) 'could not find any thermal mat w nr.: ',tmidid
       err_code = 2
@@ -262,22 +296,160 @@ do jj = 1,size(fesim%elemente%lsolid20s,1)
 
     ! Set values in petsc matrix
     call MatSetValues(C,20,node_ids-1,20,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
-end do
-deallocate(node_ids,node_coords,c_elem)
-deallocate(xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,Ni)
+  end do
+  deallocate(node_ids,node_coords,c_elem)
+  deallocate(xi_ip,eta_ip,zeta_ip,w_xi,w_eta,w_zeta,Ni)
+end if
+! Lsolid8s
+if (fesim%is_lsolid8) then
+  allocate(node_ids(8),node_coords(8,3),c_elem(8,8))
+  N = 4
+  allocate(xi_ip(N),eta_ip(N),w_xi(N),w_eta(N))
+  call integration_points_2d( 2, "Gauss",   xi_ip, w_xi, &
+                              2, "Gauss",  eta_ip, w_eta)
+  do jj = 1,size(fesim%elemente%lsolid8s,1)
+    if (mpi_lsolid8_proc_dist(jj) .NE. rank) cycle
+    lsolid8Num = fesim%elemente%lsolid8s(jj)%eid
+    pid = fesim%elemente%lsolid8s(jj)%pid
+    tmidid = 0
+    do ii=1,size(fesim%thermal%propthermals)
+      if (fesim%thermal%propthermals(ii)%propid==pid) then
+        tmidid = fesim%thermal%propthermals(ii)%tmidid
+        exit
+      end if
+    end do
+    if (tmidid .EQ. 0) then
+       write(*,*) 'for lsolid8 number:                 ', lsolid8Num
+       write(*,*) 'could not find property number:    ',pid
+       err_code = 2
+       goto 9999
+    end if
+    k_found = .false.
+    do ii=1,size(fesim%thermal%materials_td)
+      if (fesim%thermal%materials_td(ii)%mid==tmidid) then
+        k = fesim%thermal%materials_td(ii)%k
+        k_found = .true.
+        exit
+      end if
+    end do
+    if (.not. k_found) then
+      write(*,*) 'for lsolid8 number:                    ', lsolid8Num
+      write(*,*) 'property number:                      ',pid
+      write(*,*) 'could not find any thermal mat w nr.: ',tmidid
+      err_code = 2
+      goto 9999
+    end if
+    do ii=1,8
+        node_ids(ii) = fesim%elemente%lsolid8s(jj)%nids(ii)
+        node_coords(ii,:) = fesim%knoten%nodes(node_ids(ii))%coords
+    end do
+    call sol3_tlsolid8_cond(fesim,node_coords,node_ids,fesim%elemente%lsolid8s(jj)%int_pid,lsolid8Num,elemNum,k,c_elem)
+    self_mpc_pen = max(self_mpc_pen,maxval(abs(c_elem)))
+    call MatSetValues(C,8,node_ids-1,8,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
+  end do
+  deallocate(node_ids,node_coords,c_elem)
+  deallocate(xi_ip,eta_ip,w_xi,w_eta)
+end if
+! QUAD4s
+if (fesim%is_quad4) then
+  allocate(node_ids(4),node_coords(4,3),c_elem(4,4))
+  N = 4
+  allocate(xi_ip(N),eta_ip(N),w_xi(N),w_eta(N))
+  call integration_points_2d( 2, "Gauss",   xi_ip, w_xi, &
+                              2, "Gauss",  eta_ip, w_eta)
+  allocate(Ni(N,4))
+  do jj=1,N
+    call quad4_ansatzfunction_xieta(xi_ip(jj), eta_ip(jj), Ni(jj,:))
+  end do
+  do jj = 1,size(fesim%elemente%quad4s,1)
+    if (mpi_quad4_proc_dist(jj) .NE. rank) cycle
+    quad4Num = fesim%elemente%quad4s(jj)%eid
+    pid = fesim%elemente%quad4s(jj)%pid
+    tmidid = 0
+    do ii=1,size(fesim%thermal%propthermals)
+      if (fesim%thermal%propthermals(ii)%propid==pid) then
+        tmidid = fesim%thermal%propthermals(ii)%tmidid
+        exit
+      end if
+    end do
+    if (tmidid .EQ. 0) then
+       write(*,*) 'for quad4 number:                 ', quad4Num
+       write(*,*) 'could not find property number:    ',pid
+       err_code = 2
+       goto 9999
+    end if
+
+    k_found = .false.
+    do ii=1,size(fesim%thermal%materials_td)
+      if (fesim%thermal%materials_td(ii)%mid==tmidid) then
+        k = fesim%thermal%materials_td(ii)%k
+        k_found = .true.
+        exit
+      end if
+    end do
+    if (.not. k_found) then
+      write(*,*) 'for quad4 number:                    ', quad4Num
+      write(*,*) 'property number:                      ',pid
+      write(*,*) 'could not find any thermal mat w nr.: ',tmidid
+      err_code = 2
+      goto 9999
+    end if
+
+    ! Determine the thickness
+    t = 0.d0
+    t_found = .false.
+    if (allocated(fesim%eigenschaften%pshells)) then
+      do ii=1,size(fesim%eigenschaften%pshells)
+        if (fesim%eigenschaften%pshells(ii)%pid==pid) then
+          t = fesim%eigenschaften%pshells(ii)%mt
+          t_found = .true.
+          exit
+        end if
+      end do
+    end if
+    if (.not. t_found .and. allocated(fesim%eigenschaften%pcomps)) then
+      do ii=1,size(fesim%eigenschaften%pcomps)
+        if (fesim%eigenschaften%pcomps(ii)%pid==pid) then
+          t = fesim%eigenschaften%pcomps(ii)%tth
+          t_found = .true.
+          exit
+        end if
+      end do
+    end if
+    if (.not. t_found) then
+       write(*,*) 'for quad4 number:                  ', quad4Num
+       write(*,*) 'with property number:              ',pid
+       write(*,*) 'the the shell thickness could not be found'
+       err_code = 2
+       goto 9999
+    end if
+
+    do ii=1,4
+        node_ids(ii) = fesim%elemente%quad4s(jj)%nids(ii)
+        node_coords(ii,:) = fesim%knoten%nodes(node_ids(ii))%coords
+    end do
+
+    call sol3_tquad4_cond(fesim,node_coords,node_ids,N,xi_ip,eta_ip,w_xi,w_eta,Ni,quad4Num,elemNum,k,t,c_elem)
+    self_mpc_pen = max(self_mpc_pen,maxval(abs(c_elem)))
+    call MatSetValues(C,4,node_ids-1,4,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
+  end do
+  deallocate(node_ids,node_coords,c_elem)
+  deallocate(xi_ip,eta_ip,w_xi,w_eta,Ni)
+end if
 ! QUAD8s
-allocate(node_ids(8),node_coords(8,3),c_elem(8,8))
-! Get integration points
-N = 4
-allocate(xi_ip(N),eta_ip(N),w_xi(N),w_eta(N))
-call integration_points_2d( 2, "Gauss",   xi_ip, w_xi, &
-                            2, "Gauss",  eta_ip, w_eta)
-                            ! Get shape function for each Node at each integration point
-allocate(Ni(N,8))
-do jj=1,N
-  call quad8_ansatzfunction_xieta(xi_ip(ii), eta_ip(ii), Ni(jj,:))
-end do
-do jj = 1,size(fesim%elemente%quad8s,1)
+if (fesim%is_quad8) then
+  allocate(node_ids(8),node_coords(8,3),c_elem(8,8))
+  ! Get integration points
+  N = 4
+  allocate(xi_ip(N),eta_ip(N),w_xi(N),w_eta(N))
+  call integration_points_2d( 2, "Gauss",   xi_ip, w_xi, &
+                              2, "Gauss",  eta_ip, w_eta)
+  ! Get shape function for each Node at each integration point
+  allocate(Ni(N,8))
+  do jj=1,N
+    call quad8_ansatzfunction_xieta(xi_ip(jj), eta_ip(jj), Ni(jj,:))
+  end do
+  do jj = 1,size(fesim%elemente%quad8s,1)
     if (mpi_quad8_proc_dist(jj) .NE. rank) cycle
     quad8Num = fesim%elemente%quad8s(jj)%eid
     pid = fesim%elemente%quad8s(jj)%pid ! PropertyID des Elements
@@ -288,7 +460,6 @@ do jj = 1,size(fesim%elemente%quad8s,1)
         exit
       end if
     end do
-    tmidid = fesim%thermal%propthermals(pid)%tmidid ! ID des Thermischen Materials initialisieren
     if (tmidid .EQ. 0) then
        write(*,*) 'for quad8 number:                  ', quad8Num
        write(*,*) 'could not find property number:    ',pid
@@ -365,20 +536,22 @@ do jj = 1,size(fesim%elemente%quad8s,1)
 
     ! Set values in petsc matrix
     call MatSetValues(C,8,node_ids-1,8,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
-end do
-deallocate(node_ids,node_coords,c_elem)
-deallocate(xi_ip,eta_ip,w_xi,w_eta)
+  end do
+  deallocate(node_ids,node_coords,c_elem)
+  deallocate(xi_ip,eta_ip,w_xi,w_eta)
+end if
 ! BEAM2s
-allocate(node_ids(2),node_coords(2,3),c_elem(2,2))
-N = 2
-allocate(xi_ip(N),w_xi(N))
-! Get Gauss points and weights for 2-point 1d-integration
-! call gauss_integration(2, xi, w_xi) ! <--cant use this, because it goes from xi=[-1,1], but legacy beam2_shape_function-routine needs xi=[0,1]
-! Therefore, compute xi and w_xi manually:
-xi_ip(1) = 0.5 + 1/sqrt(12.0)
-xi_ip(2) = 0.5 - 1/sqrt(12.0)
-w_xi = 1.0d0
-do jj=1,size(fesim%elemente%beam2s,1)
+if (fesim%is_beam2) then
+  allocate(node_ids(2),node_coords(2,3),c_elem(2,2))
+  N = 2
+  allocate(xi_ip(N),w_xi(N))
+  ! Get Gauss points and weights for 2-point 1d-integration
+  ! call gauss_integration(2, xi, w_xi) ! <--cant use this, because it goes from xi=[-1,1], but legacy beam2_shape_function-routine needs xi=[0,1]
+  ! Therefore, compute xi and w_xi manually:
+  xi_ip(1) = 0.5 + 1/sqrt(12.0)
+  xi_ip(2) = 0.5 - 1/sqrt(12.0)
+  w_xi = 1.0d0
+  do jj=1,size(fesim%elemente%beam2s,1)
     if (mpi_beam2_proc_dist(jj) .NE. rank) cycle
     beam2Num = fesim%elemente%beam2s(jj)%eid
     pid = fesim%elemente%beam2s(jj)%pid ! PropertyID des Elements
@@ -405,7 +578,7 @@ do jj=1,size(fesim%elemente%beam2s,1)
       end if
     end do
     if (.not. k_found) then
-      write(*,*) 'for quad8 number:                     ', quad8Num
+      write(*,*) 'for beam2 number:                     ', beam2Num
       write(*,*) 'property number:                      ',pid
       write(*,*) 'could not find any thermal mat w nr.: ',tmidid
       err_code = 2
@@ -425,18 +598,20 @@ do jj=1,size(fesim%elemente%beam2s,1)
 
     ! Set values in petsc matrix
     call MatSetValues(C,2,node_ids-1,2,node_ids-1,c_elem,ADD_VALUES,ierr); CHKERRQ(ierr)
-end do
-deallocate(node_ids,node_coords,c_elem)
-deallocate(xi_ip,w_xi)
+  end do
+  deallocate(node_ids,node_coords,c_elem)
+  deallocate(xi_ip,w_xi)
+end if
 
 ! Set the global mpc_pen to the max of self_mpc_pen from all ranks
 call MPI_Allreduce(self_mpc_pen, mpc_pen, 1, MPI_DOUBLE_PRECISION, MPI_MAX, PETSC_COMM_WORLD, ierr); CHKERRQ(ierr)
 
 !! Add Penalty-MPC-contributions to the C-Matrix
 !! For now, this is only done on rank 0, since the number of mpcs is usually pretty small
-if (rank == 0 .and. fesim%is_mpc) then
+if (rank == 0 .and. fesim%is_mpc .and. allocated(fesim%randbedingungen%mpcs)) then
   write(*,*) 'Adding the Penalty-MPC-Contributions to the C-Matrix'
   mpc_pen = mpc_pen * 10000 ! increase max element stiffness by xxx
+  allocate(s_id_seen(fesim%num_nodes))
   s_id_seen = .false.
   ! Determine max mpc size
   max_mpc_size = 1
@@ -470,7 +645,7 @@ if (rank == 0 .and. fesim%is_mpc) then
       call MatSetValues(C, mpc_size, a_indices(1:mpc_size), mpc_size, a_indices(1:mpc_size), arr_penalty(1:mpc_size, 1:mpc_size), ADD_VALUES, ierr); CHKERRQ(ierr)
     end if
   end do
-  deallocate(a_vals,a_indices,arr_penalty)
+  deallocate(a_vals,a_indices,arr_penalty,s_id_seen)
   write(*,*) 'Finished the Penalty-MPC-Contributions to the C-Matrix'
 end if
 
@@ -528,47 +703,74 @@ subroutine write_preallocator(fesim,preall)
   call MatSetUp(preall, ierr); CHKERRQ(ierr)
 
   ! Iterate through elements
-  allocate(zeros(20,20))
-  zeros=0
-  do ii=1,size(fesim%elemente%lsolid20s)
-    if (mpi_lsolid20_proc_dist(ii) .ne. rank) cycle
-    call MatSetValues(preall,20,fesim%elemente%lsolid20s(ii)%nids-1,20,fesim%elemente%lsolid20s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
-  end do
-  deallocate(zeros)
+  if (allocated(fesim%elemente%lsolid20s)) then
+    allocate(zeros(20,20))
+    zeros=0
+    do ii=1,size(fesim%elemente%lsolid20s)
+      if (mpi_lsolid20_proc_dist(ii) .ne. rank) cycle
+      call MatSetValues(preall,20,fesim%elemente%lsolid20s(ii)%nids-1,20,fesim%elemente%lsolid20s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
+    end do
+    deallocate(zeros)
+  end if
 
-  allocate(zeros(8,8))
-  zeros=0
-  do ii=1,size(fesim%elemente%quad8s)
-    if (mpi_quad8_proc_dist(ii) .ne. rank) cycle
-    call MatSetValues(preall,8,fesim%elemente%quad8s(ii)%nids-1,8,fesim%elemente%quad8s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
-  end do
-  deallocate(zeros)
+  if (allocated(fesim%elemente%lsolid8s)) then
+    allocate(zeros(8,8))
+    zeros=0
+    do ii=1,size(fesim%elemente%lsolid8s)
+      if (mpi_lsolid8_proc_dist(ii) .ne. rank) cycle
+      call MatSetValues(preall,8,fesim%elemente%lsolid8s(ii)%nids-1,8,fesim%elemente%lsolid8s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
+    end do
+    deallocate(zeros)
+  end if
 
-  allocate(zeros(2,2))
-  zeros=0
-  do ii=1,size(fesim%elemente%beam2s)
-    if (mpi_beam2_proc_dist(ii) .ne. rank) cycle
-    call MatSetValues(preall,2,fesim%elemente%beam2s(ii)%nids-1,2,fesim%elemente%beam2s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
-  end do
-  deallocate(zeros)
+  if (allocated(fesim%elemente%quad8s)) then
+    allocate(zeros(8,8))
+    zeros=0
+    do ii=1,size(fesim%elemente%quad8s)
+      if (mpi_quad8_proc_dist(ii) .ne. rank) cycle
+      call MatSetValues(preall,8,fesim%elemente%quad8s(ii)%nids-1,8,fesim%elemente%quad8s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
+    end do
+    deallocate(zeros)
+  end if
 
-  if (rank==0) then
+  if (allocated(fesim%elemente%quad4s)) then
+    allocate(zeros(4,4))
+    zeros=0
+    do ii=1,size(fesim%elemente%quad4s)
+      if (mpi_quad4_proc_dist(ii) .ne. rank) cycle
+      call MatSetValues(preall,4,fesim%elemente%quad4s(ii)%nids-1,4,fesim%elemente%quad4s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
+    end do
+    deallocate(zeros)
+  end if
+
+  if (allocated(fesim%elemente%beam2s)) then
+    allocate(zeros(2,2))
+    zeros=0
+    do ii=1,size(fesim%elemente%beam2s)
+      if (mpi_beam2_proc_dist(ii) .ne. rank) cycle
+      call MatSetValues(preall,2,fesim%elemente%beam2s(ii)%nids-1,2,fesim%elemente%beam2s(ii)%nids-1,zeros,INSERT_VALUES,ierr); CHKERRQ(ierr)
+    end do
+    deallocate(zeros)
+  end if
+
+  if (rank==0 .and. allocated(fesim%randbedingungen%mpcs)) then
     max_mpc_size = 0
     do ii=1,size(fesim%randbedingungen%mpcs)
       max_mpc_size = max(max_mpc_size,size(fesim%randbedingungen%mpcs(ii)%independend)+1)
     end do
-
-    allocate(mpc_indices(max_mpc_size),zeros(max_mpc_size,max_mpc_size))
-    zeros = 0
-    do ii=1,size(fesim%randbedingungen%mpcs)
-      mpc_size = size(fesim%randbedingungen%mpcs(ii)%independend)+1
-      mpc_indices(1) = fesim%randbedingungen%mpcs(ii)%dependend%nid
-      do jj=2,mpc_size
-        mpc_indices(jj) = fesim%randbedingungen%mpcs(ii)%independend(jj-1)%nid
+    if (max_mpc_size > 0) then
+      allocate(mpc_indices(max_mpc_size),zeros(max_mpc_size,max_mpc_size))
+      zeros = 0
+      do ii=1,size(fesim%randbedingungen%mpcs)
+        mpc_size = size(fesim%randbedingungen%mpcs(ii)%independend)+1
+        mpc_indices(1) = fesim%randbedingungen%mpcs(ii)%dependend%nid
+        do jj=2,mpc_size
+          mpc_indices(jj) = fesim%randbedingungen%mpcs(ii)%independend(jj-1)%nid
+        end do
+        call MatSetValues(preall,mpc_size,mpc_indices(1:mpc_size)-1,mpc_size,mpc_indices(1:mpc_size)-1,zeros(1:mpc_size,1:mpc_size),INSERT_VALUES,ierr); CHKERRQ(ierr)
       end do
-      call MatSetValues(preall,mpc_size,mpc_indices(1:mpc_size)-1,mpc_size,mpc_indices(1:mpc_size)-1,zeros(1:mpc_size,1:mpc_size),INSERT_VALUES,ierr); CHKERRQ(ierr)
-    end do
-    deallocate(mpc_indices,zeros)
+      deallocate(mpc_indices,zeros)
+    end if
   end if
 
   ! MatAssembly

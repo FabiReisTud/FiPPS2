@@ -160,6 +160,63 @@ subroutine get_node_node_con(fesim,virtNodes)
     end do
   end do
 
+
+  ! Prüfe Verbindungen zwischen Knoten von lsolid8-Elementen
+  if (allocated(fesim%elemente%lsolid8s)) then
+  do elem = 1, size(fesim%elemente%lsolid8s,1)
+    do actNodeID = 1, size(fesim%elemente%lsolid8s(elem)%nids,1)
+      do nodeID = 1, size(fesim%elemente%lsolid8s(elem)%nids,1)
+        if (nodeID .eq. actNodeID) cycle
+        allocate(newNode)
+        nullify(newNode%nextNode)
+        newNode%nodeID = fesim%elemente%lsolid8s(elem)%nids(nodeID)
+        newNode%numDofGeo = 3
+        actNode => virtNodes(fesim%elemente%lsolid8s(elem)%nids(actNodeID))
+        actNode%numDofGeo = max(actNode%numDofGeo,3)
+        if (actNode%nodeID .eq. newNode%nodeID) deallocate(newNode)
+        if (ASSOCIATED(newNode)) then
+          DO WHILE(ASSOCIATED(actNode%nextNode))
+            actNode => actNode%nextNode
+            if (actNode%nodeID .eq. newNode%nodeID) then
+              deallocate(newNode)
+              exit
+            end if
+          END DO
+        end if
+        if (associated(newNode)) actNode%nextNode => newNode
+      end do
+    end do
+  end do
+  end if
+
+  ! Prüfe Verbindungen zwischen Knoten von quad4-Elementen
+  if (allocated(fesim%elemente%quad4s)) then
+  do elem = 1, size(fesim%elemente%quad4s,1)
+    do actNodeID = 1, size(fesim%elemente%quad4s(elem)%nids,1)
+      do nodeID = 1, size(fesim%elemente%quad4s(elem)%nids,1)
+        if (nodeID .eq. actNodeID) cycle
+        allocate(newNode)
+        nullify(newNode%nextNode)
+        newNode%nodeID = fesim%elemente%quad4s(elem)%nids(nodeID)
+        newNode%numDofGeo = 3
+        actNode => virtNodes(fesim%elemente%quad4s(elem)%nids(actNodeID))
+        actNode%numDofGeo = max(actNode%numDofGeo,3)
+        if (actNode%nodeID .eq. newNode%nodeID) deallocate(newNode)
+        if (ASSOCIATED(newNode)) then
+          DO WHILE(ASSOCIATED(actNode%nextNode))
+            actNode => actNode%nextNode
+            if (actNode%nodeID .eq. newNode%nodeID) then
+              deallocate(newNode)
+              exit
+            end if
+          END DO
+        end if
+        if (associated(newNode)) actNode%nextNode => newNode
+      end do
+    end do
+  end do
+  end if
+
 !
 ! =================================================================================================
 !

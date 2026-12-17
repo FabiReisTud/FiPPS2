@@ -139,6 +139,10 @@ do while (jj <= len(line))
             fesim%is_quad8 = .true.
         else if (word == 'lsolid20') then
             fesim%is_lsolid20 = .true.
+        else if (word == 'lsolid8') then
+            fesim%is_lsolid8 = .true.
+        else if (word == 'quad4') then
+            fesim%is_quad4 = .true.
         else if (word == 'load') then
             fesim%is_load  = .true.
         else if (word == 'force') then
@@ -161,6 +165,10 @@ do while (jj <= len(line))
             fesim%is_quad8temp = .true.
         else if (word == 'lsolid20temp') then
             fesim%is_lsolid20temp = .true.
+        else if (word == 'lsolid8temp') then
+            fesim%is_lsolid8temp = .true.
+        else if (word == 'quad4temp') then
+            fesim%is_quad4temp = .true.
         else if (word == 'p2load') then
             fesim%is_p2load= .true.
         else if (word == 'mat1') then
@@ -201,8 +209,12 @@ do while (jj <= len(line))
             fesim%is_contact_node_beam2 = .true.
         else if (word == 'contact_node_quad8') then
             fesim%is_contact_node_quad8 = .true.
+        else if (word == 'contact_node_quad4') then
+            fesim%is_contact_node_quad4 = .true.
         else if (word == 'contact_node_lsolid20') then
             fesim%is_contact_node_lsolid20 = .true.
+        else if (word == 'contact_node_lsolid8') then
+            fesim%is_contact_node_lsolid8 = .true.
         else if (word == 'failure') then
             fesim%is_failure = .true.
 

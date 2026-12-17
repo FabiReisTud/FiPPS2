@@ -17,27 +17,15 @@ module thermal_typen
     end type thermal_material_td_type
 
     type thermal_convection_type
-        integer :: nid1 = 0              ! ID of nid1
-        integer :: nid2 = 0              ! ID of nid2
-        integer :: nid3 = 0              ! ID of nid3
-        integer :: nid4 = 0              ! ID of nid4
-        integer :: nid5 = 0              ! ID of nid5
-        integer :: nid6 = 0              ! ID of nid6
-        integer :: nid7 = 0              ! ID of nid7
-        integer :: nid8 = 0              ! ID of nid8
+        integer :: nnodes = 0            ! Number of surface nodes (4 or 8)
+        integer :: nids(8) = 0           ! IDs of surface nodes, only 1:nnodes used
         double precision :: h = 0.d0    ! Film coefficient, q = Q/A = h * (T - T_amb)
         double precision :: T_amb = 0.d0    ! Ambient temperature at Face
     end type thermal_convection_type
 
     type thermal_flux_type
-        integer :: nid1 = 0              ! ID of nid1
-        integer :: nid2 = 0              ! ID of nid2
-        integer :: nid3 = 0              ! ID of nid3
-        integer :: nid4 = 0              ! ID of nid4
-        integer :: nid5 = 0              ! ID of nid5
-        integer :: nid6 = 0              ! ID of nid6
-        integer :: nid7 = 0              ! ID of nid7
-        integer :: nid8 = 0              ! ID of nid8
+        integer :: nnodes = 0            ! Number of surface nodes (4 or 8)
+        integer :: nids(8) = 0           ! IDs of surface nodes, only 1:nnodes used
         double precision :: q = 0.d0    ! Heat flux across face
     end type thermal_flux_type
 
@@ -215,51 +203,27 @@ module thermal_typen
         CALL MPI_TYPE_COMMIT(mpi_thermal_property_type, ierror)
         DEALLOCATE(array_of_blockl, array_of_types, array_of_disp, address)
         !***************************************************************************
-        ! thermal_convection_bc_type: nid1,nid2,nid3,nid4,nid5,nid6,nid7,nid8,h,T_amb
+        ! thermal_convection_type: nnodes,nids(1:8),h,T_amb
         !***************************************************************************
-        count = 10
+        count = 4
         ALLOCATE(array_of_blockl(1:count)); ALLOCATE(array_of_types(1:count))
         ALLOCATE(array_of_disp(1:count)); ALLOCATE(address(1:count))
 
         array_of_types (1) = MPI_INTEGER
         array_of_blockl(1) = 1
-        CALL MPI_GET_ADDRESS(conv%nid1, address(1), ierror)
+        CALL MPI_GET_ADDRESS(conv%nnodes, address(1), ierror)
 
         array_of_types (2) = MPI_INTEGER
-        array_of_blockl(2) = 1
-        CALL MPI_GET_ADDRESS(conv%nid2, address(2), ierror)
+        array_of_blockl(2) = 8
+        CALL MPI_GET_ADDRESS(conv%nids(1), address(2), ierror)
 
-        array_of_types (3) = MPI_INTEGER
+        array_of_types (3) = MPI_DOUBLE_PRECISION
         array_of_blockl(3) = 1
-        CALL MPI_GET_ADDRESS(conv%nid3, address(3), ierror)
+        CALL MPI_GET_ADDRESS(conv%h, address(3), ierror)
 
-        array_of_types (4) = MPI_INTEGER
+        array_of_types (4) = MPI_DOUBLE_PRECISION
         array_of_blockl(4) = 1
-        CALL MPI_GET_ADDRESS(conv%nid4, address(4), ierror)
-
-        array_of_types (5) = MPI_INTEGER
-        array_of_blockl(5) = 1
-        CALL MPI_GET_ADDRESS(conv%nid5, address(5), ierror)
-
-        array_of_types (6) = MPI_INTEGER
-        array_of_blockl(6) = 1
-        CALL MPI_GET_ADDRESS(conv%nid6, address(6), ierror)
-
-        array_of_types (7) = MPI_INTEGER
-        array_of_blockl(7) = 1
-        CALL MPI_GET_ADDRESS(conv%nid7, address(7), ierror)
-
-        array_of_types (8) = MPI_INTEGER
-        array_of_blockl(8) = 1
-        CALL MPI_GET_ADDRESS(conv%nid8, address(8), ierror)
-
-        array_of_types (9) = MPI_DOUBLE_PRECISION
-        array_of_blockl(9) = 1
-        CALL MPI_GET_ADDRESS(conv%h, address(9), ierror)
-
-        array_of_types (10) = MPI_DOUBLE_PRECISION
-        array_of_blockl(10) = 1
-        CALL MPI_GET_ADDRESS(conv%T_amb, address(10), ierror)
+        CALL MPI_GET_ADDRESS(conv%T_amb, address(4), ierror)
 
         array_of_disp(1) = 0
         DO ii = 2, count
@@ -271,47 +235,23 @@ module thermal_typen
         DEALLOCATE(array_of_blockl, array_of_types, array_of_disp, address)
 
         !***************************************************************************
-        ! thermal_flux_bc_type: nid1,nid2,nid3,nid4,nid5,nid6,nid7,nid8,h,q
+        ! thermal_flux_type: nnodes,nids(1:8),q
         !***************************************************************************
-        count = 9
+        count = 3
         ALLOCATE(array_of_blockl(1:count)); ALLOCATE(array_of_types(1:count))
         ALLOCATE(array_of_disp(1:count)); ALLOCATE(address(1:count))
 
         array_of_types (1) = MPI_INTEGER
         array_of_blockl(1) = 1
-        CALL MPI_GET_ADDRESS(conv%nid1, address(1), ierror)
+        CALL MPI_GET_ADDRESS(flux%nnodes, address(1), ierror)
 
         array_of_types (2) = MPI_INTEGER
-        array_of_blockl(2) = 1
-        CALL MPI_GET_ADDRESS(conv%nid2, address(2), ierror)
+        array_of_blockl(2) = 8
+        CALL MPI_GET_ADDRESS(flux%nids(1), address(2), ierror)
 
-        array_of_types (3) = MPI_INTEGER
+        array_of_types (3) = MPI_DOUBLE_PRECISION
         array_of_blockl(3) = 1
-        CALL MPI_GET_ADDRESS(conv%nid3, address(3), ierror)
-
-        array_of_types (4) = MPI_INTEGER
-        array_of_blockl(4) = 1
-        CALL MPI_GET_ADDRESS(conv%nid4, address(4), ierror)
-
-        array_of_types (5) = MPI_INTEGER
-        array_of_blockl(5) = 1
-        CALL MPI_GET_ADDRESS(conv%nid5, address(5), ierror)
-
-        array_of_types (6) = MPI_INTEGER
-        array_of_blockl(6) = 1
-        CALL MPI_GET_ADDRESS(conv%nid6, address(6), ierror)
-
-        array_of_types (7) = MPI_INTEGER
-        array_of_blockl(7) = 1
-        CALL MPI_GET_ADDRESS(conv%nid7, address(7), ierror)
-
-        array_of_types (8) = MPI_INTEGER
-        array_of_blockl(8) = 1
-        CALL MPI_GET_ADDRESS(conv%nid8, address(8), ierror)
-
-        array_of_types (9) = MPI_DOUBLE_PRECISION
-        array_of_blockl(9) = 1
-        CALL MPI_GET_ADDRESS(flux%q, address(9), ierror)
+        CALL MPI_GET_ADDRESS(flux%q, address(3), ierror)
 
         array_of_disp(1) = 0
         DO ii = 2, count

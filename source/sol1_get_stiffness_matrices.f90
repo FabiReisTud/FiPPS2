@@ -88,6 +88,14 @@ subroutine sol1_get_stiffness_matrices(fesim,KaaS)
     call lsolid20_stiff_control(fesim, KaaS)
   end if
 
+  if (fesim%is_lsolid8 == .true.) then
+    call lsolid8_stiff_control(fesim, KaaS)
+  end if
+
+  if (fesim%is_quad4 == .true.) then
+    call quad4_stiff_control(fesim, KaaS)
+  end if
+
   if (rank == 0) then  
     if (fesim%is_beam2 == .true.) then
       call beam2_stiff_control (fesim, KaaS)

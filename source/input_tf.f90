@@ -169,6 +169,20 @@ if ((fesim%is_temperature .eq. .true.) .and. (fesim%is_lsolid20temp .eq. .true.)
         goto 9999
 end if
 
+if ((fesim%is_temperature .eq. .true.) .and. (fesim%is_lsolid8temp .eq. .true.)) then
+        write(*,*) "Keywords 'temperature' and 'lsolid8temp' may not"
+        write(*,*) "be used in combination."
+        err_code=1
+        goto 9999
+end if
+
+if ((fesim%is_temperature .eq. .true.) .and. (fesim%is_quad4temp .eq. .true.)) then
+        write(*,*) "Keywords 'temperature' and 'quad4temp' may not"
+        write(*,*) "be used in combination."
+        err_code=1
+        goto 9999
+end if
+
 if (fesim%is_node == .false.) then
         write(*,*) 'No nodes defined on ', fname
         err_code=1
@@ -403,6 +417,74 @@ if (fesim%is_lsolid20temp /= .false.) then
     end if
 end if
 
+if (fesim%is_lsolid8temp /= .false.) then
+    fname='lsolid8temps.fipps'
+    open (unit=22,file=fname,status='old',action='read', iostat=io_error)
+    if (io_error == 0) then
+        read (22,*,iostat=read_error) rowcount
+        if (read_error /= 0) then
+            write(*,*) 'Error reading file ', fname
+            write(*,*) 'There was a problem reading the number of rows of the file'
+            err_code=1
+            goto 9999
+        end if
+        allocate(fesim%lasten%lsolid8temps(1:rowcount))
+        do ii=1,rowcount
+            read (22,'(2I10,E23.16)',iostat=read_error) fesim%lasten%lsolid8temps(ii)%lid, fesim%lasten%lsolid8temps(ii)%eid, fesim%lasten%lsolid8temps(ii)%temp
+            if (read_error /= 0) then
+                write(*,*) 'Error reading file ', fname
+                write(*,*) 'There was an error processing line', ii
+                err_code=1
+                goto 9999
+            end if
+        end do
+        close (22, iostat=io_error)
+        if (io_error /= 0) then
+            write(*,*) 'Error closing file ', fname
+            err_code=1
+            goto 9999
+        end if
+    else
+        write (*,*) 'Error opening file ', fname
+        err_code=1
+        goto 9999
+    end if
+end if
+
+if (fesim%is_quad4temp /= .false.) then
+    fname='quad4temps.fipps'
+    open (unit=22,file=fname,status='old',action='read', iostat=io_error)
+    if (io_error == 0) then
+        read (22,*,iostat=read_error) rowcount
+        if (read_error /= 0) then
+            write(*,*) 'Error reading file ', fname
+            write(*,*) 'There was a problem reading the number of rows of the file'
+            err_code=1
+            goto 9999
+        end if
+        allocate(fesim%lasten%quad4temps(1:rowcount))
+        do ii=1,rowcount
+            read (22,'(2I10,E23.16)',iostat=read_error) fesim%lasten%quad4temps(ii)%lid, fesim%lasten%quad4temps(ii)%eid, fesim%lasten%quad4temps(ii)%temp
+            if (read_error /= 0) then
+                write(*,*) 'Error reading file ', fname
+                write(*,*) 'There was an error processing line', ii
+                err_code=1
+                goto 9999
+            end if
+        end do
+        close (22, iostat=io_error)
+        if (io_error /= 0) then
+            write(*,*) 'Error closing file ', fname
+            err_code=1
+            goto 9999
+        end if
+    else
+        write (*,*) 'Error opening file ', fname
+        err_code=1
+        goto 9999
+    end if
+end if
+
 if (fesim%is_p2load /= .false.) then
     fname='p2loads.fipps'
         open (unit=28,file=fname,status='old',action='read', iostat=io_error)
@@ -617,6 +699,85 @@ if (fesim%is_lsolid20 /= .false.) then
     do ii=1,rowcount
       read (24,'(21I10)',iostat=read_error) fesim%elemente%lsolid20s(ii)%pid&
           &,(fesim%elemente%lsolid20s(ii)%nids(jj),jj=1,20)
+      if (read_error /= 0) then
+        write(*,*) 'Error reading file ', fname
+        write(*,*) 'There was an error processing line', ii
+        err_code=2
+        goto 9999
+      end if
+    end do
+    close (24, iostat=io_error)
+    if (io_error /= 0) then
+      write(*,*) 'Error closing file ', fname
+      err_code=1
+      goto 9999
+    end if
+  else
+    write (*,*) 'Error opening file ', fname
+    err_code=1
+    goto 9999
+  end if
+end if
+
+if (fesim%is_lsolid8 /= .false.) then
+  fname='lsolid8.fipps'
+  open (unit=24,file=fname,status='old',action='read', iostat=io_error)
+  if (io_error == 0) then
+    read (24,*,iostat=read_error) rowcount
+    if (read_error /= 0) then
+      write(*,*) 'Error reading file ', fname
+      write(*,*) 'There was a problem reading the number of rows of the file'
+      err_code=1
+      goto 9999
+    end if
+    allocate(fesim%elemente%lsolid8s(1:rowcount))
+    do ii=1,rowcount
+      elcount = elcount + 1
+      fesim%elemente%lsolid8s(ii)%eid = elcount
+    end do
+    do ii=1,rowcount
+      read (24,'(9I10)',iostat=read_error) fesim%elemente%lsolid8s(ii)%pid &
+          &,(fesim%elemente%lsolid8s(ii)%nids(jj),jj=1,8)
+      if (read_error /= 0) then
+        write(*,*) 'Error reading file ', fname
+        write(*,*) 'There was an error processing line', ii
+        err_code=2
+        goto 9999
+      end if
+    end do
+    close (24, iostat=io_error)
+    if (io_error /= 0) then
+      write(*,*) 'Error closing file ', fname
+      err_code=1
+      goto 9999
+    end if
+  else
+    write (*,*) 'Error opening file ', fname
+    err_code=1
+    goto 9999
+  end if
+end if
+
+if (fesim%is_quad4 /= .false.) then
+  fname='quad4.fipps'
+  open (unit=24,file=fname,status='old',action='read', iostat=io_error)
+  if (io_error == 0) then
+    read (24,*,iostat=read_error) rowcount
+    if (read_error /= 0) then
+      write(*,*) 'Error reading file ', fname
+      write(*,*) 'There was a problem reading the number of rows of the file'
+      err_code=1
+      goto 9999
+    end if
+    allocate(fesim%elemente%quad4s(1:rowcount))
+    do ii=1,rowcount
+      elcount = elcount + 1
+      fesim%elemente%quad4s(ii)%eid = elcount
+      fesim%elemente%quad4s(ii)%offset = 0.D0
+    end do
+    do ii=1,rowcount
+      read (24,'(5I10,E23.16)',iostat=read_error) fesim%elemente%quad4s(ii)%pid &
+          &,(fesim%elemente%quad4s(ii)%nids(jj),jj=1,4), fesim%elemente%quad4s(ii)%theta
       if (read_error /= 0) then
         write(*,*) 'Error reading file ', fname
         write(*,*) 'There was an error processing line', ii
@@ -1672,6 +1833,31 @@ if (fesim%is_contact_node_quad8 /= .false.) then
         end if
 end if
 
+if (fesim%is_contact_node_quad4 /= .false.) then
+        fname='contact_node_quad4.fipps'
+        open (unit=37,file=fname,status='old',action='read', iostat=io_error)
+        if (io_error == 0) then
+                read (37,*,iostat=read_error) rowcount
+                if (read_error /= 0) then
+                        write(*,*) 'Error reading file ', fname
+                        write(*,*) 'There was a problem reading the number of rows of the file'
+                        err_code=1
+                        goto 9999
+                end if
+                call read_contact_quad4_node(37, rowcount)
+                close (37, iostat=io_error)
+                if (io_error /= 0) then
+                        write(*,*) 'Error closing file ', fname
+                        err_code=1
+                        goto 9999
+                end if
+        else
+                write (*,*) 'Error opening file ', fname
+                err_code=1
+                goto 9999
+        end if
+end if
+
 if (fesim%is_contact_node_lsolid20 /= .false.) then
         fname='contact_node_lsolid20.fipps'
         open (unit=37,file=fname,status='old',action='read', iostat=io_error)
@@ -1684,6 +1870,31 @@ if (fesim%is_contact_node_lsolid20 /= .false.) then
                         goto 9999
                 end if
                 call read_contact_lsolid20_node(37, rowcount)
+                close (37, iostat=io_error)
+                if (io_error /= 0) then
+                        write(*,*) 'Error closing file ', fname
+                        err_code=1
+                        goto 9999
+                end if
+        else
+                write (*,*) 'Error opening file ', fname
+                err_code=1
+                goto 9999
+        end if
+end if
+
+if (fesim%is_contact_node_lsolid8 /= .false.) then
+        fname='contact_node_lsolid8.fipps'
+        open (unit=37,file=fname,status='old',action='read', iostat=io_error)
+        if (io_error == 0) then
+                read (37,*,iostat=read_error) rowcount
+                if (read_error /= 0) then
+                        write(*,*) 'Error reading file ', fname
+                        write(*,*) 'There was a problem reading the number of rows of the file'
+                        err_code=1
+                        goto 9999
+                end if
+                call read_contact_lsolid8_node(37, rowcount)
                 close (37, iostat=io_error)
                 if (io_error /= 0) then
                         write(*,*) 'Error closing file ', fname
@@ -2116,25 +2327,60 @@ if (fesim%is_thermal_convection) then
         allocate(fesim%thermal%convections(1:rowcount))
 
         do ii = 1, rowcount
-            read (39,'(8I10,2E23.16)',iostat=read_error) &
-                & fesim%thermal%convections(ii)%nid1, &
-                & fesim%thermal%convections(ii)%nid2, &
-                & fesim%thermal%convections(ii)%nid3, &
-                & fesim%thermal%convections(ii)%nid4, &
-                & fesim%thermal%convections(ii)%nid5, &
-                & fesim%thermal%convections(ii)%nid6, &
-                & fesim%thermal%convections(ii)%nid7, &
-                & fesim%thermal%convections(ii)%nid8, &
-                & fesim%thermal%convections(ii)%h, &
-                & fesim%thermal%convections(ii)%T_amb
+            read (39,'(A)',iostat=read_error) line_long
             if (read_error /= 0) then
                 write(*,*) 'Error reading file ', fname
-                write(*,*) 'There was an error processing line', ii
+                write(*,*) 'There was an error reading line', ii
                 close(39)
                 err_code=1
                 goto 9999
             end if
 
+            ! Supported formats: 4 node IDs (40 chars) or 8 node IDs (80 chars)
+            ! followed by two E23.16 values.
+            ll = len_trim(line_long)
+            nn = (ll - 46) / 10
+            if (ll < 46 .OR. (nn /= 4 .AND. nn /= 8) .OR. (46 + 10*nn /= ll)) then
+                write(*,*) 'Error reading file ', fname
+                write(*,*) 'Line', ii, 'must contain either 4 or 8 node IDs followed by h and T_amb'
+                close(39)
+                err_code=1
+                goto 9999
+            end if
+            fesim%thermal%convections(ii)%nnodes = nn
+            fesim%thermal%convections(ii)%nids = 0
+
+            do jj = 1, nn
+                read (line_long((jj-1)*10+1:jj*10), '(I10)', iostat=read_error) &
+                    & fesim%thermal%convections(ii)%nids(jj)
+                if (read_error /= 0) then
+                    write(*,*) 'Error reading file ', fname
+                    write(*,*) 'There was an error reading node ID', jj, 'on line', ii
+                    close(39)
+                    err_code=1
+                    goto 9999
+                end if
+            end do
+
+            read (line_long(nn*10+1:nn*10+23), '(E23.16)', iostat=read_error) &
+                & fesim%thermal%convections(ii)%h
+            if (read_error /= 0) then
+                write(*,*) 'Error reading file ', fname
+                write(*,*) 'There was an error reading h on line', ii
+                close(39)
+                err_code=1
+                goto 9999
+            end if
+
+            read (line_long(nn*10+24:nn*10+46), '(E23.16)', iostat=read_error) &
+                & fesim%thermal%convections(ii)%T_amb
+            if (read_error /= 0) then
+                write(*,*) 'Error reading file ', fname
+                write(*,*) 'There was an error reading T_amb on line', ii
+                close(39)
+                err_code=1
+                goto 9999
+            end if
 
             ! TODO: Validate that eid exists in the element table here
             ! TODO: Validate that face is a valid face number for the
@@ -2192,19 +2438,46 @@ if (fesim%is_thermal_flux) then
         allocate(fesim%thermal%fluxes(1:rowcount))
 
         do ii = 1, rowcount
-            read (40,'(8I10,E23.16)',iostat=read_error) &
-                & fesim%thermal%fluxes(ii)%nid1, &
-                & fesim%thermal%fluxes(ii)%nid2, &
-                & fesim%thermal%fluxes(ii)%nid3, &
-                & fesim%thermal%fluxes(ii)%nid4, &
-                & fesim%thermal%fluxes(ii)%nid5, &
-                & fesim%thermal%fluxes(ii)%nid6, &
-                & fesim%thermal%fluxes(ii)%nid7, &
-                & fesim%thermal%fluxes(ii)%nid8, &
+            read (40,'(A)',iostat=read_error) line_long
+            if (read_error /= 0) then
+                write(*,*) 'Error reading file ', fname
+                write(*,*) 'There was an error reading line', ii
+                close(40)
+                err_code=1
+                goto 9999
+            end if
+
+            ! Supported formats: 4 node IDs (40 chars) or 8 node IDs (80 chars)
+            ! followed by one E23.16 value.
+            ll = len_trim(line_long)
+            nn = (ll - 23) / 10
+            if (ll < 23 .OR. (nn /= 4 .AND. nn /= 8) .OR. (23 + 10*nn /= ll)) then
+                write(*,*) 'Error reading file ', fname
+                write(*,*) 'Line', ii, 'must contain either 4 or 8 node IDs followed by q'
+                close(40)
+                err_code=1
+                goto 9999
+            end if
+            fesim%thermal%fluxes(ii)%nnodes = nn
+            fesim%thermal%fluxes(ii)%nids = 0
+
+            do jj = 1, nn
+                read (line_long((jj-1)*10+1:jj*10), '(I10)', iostat=read_error) &
+                    & fesim%thermal%fluxes(ii)%nids(jj)
+                if (read_error /= 0) then
+                    write(*,*) 'Error reading file ', fname
+                    write(*,*) 'There was an error reading node ID', jj, 'on line', ii
+                    close(40)
+                    err_code=1
+                    goto 9999
+                end if
+            end do
+
+            read (line_long(nn*10+1:nn*10+23), '(E23.16)', iostat=read_error) &
                 & fesim%thermal%fluxes(ii)%q
             if (read_error /= 0) then
                 write(*,*) 'Error reading file ', fname
-                write(*,*) 'There was an error processing line', ii
+                write(*,*) 'There was an error reading q on line', ii
                 close(40)
                 err_code=1
                 goto 9999
@@ -2511,6 +2784,105 @@ contains
 
   end subroutine read_contact_quad8_node
 
+  subroutine read_contact_quad4_node(unit, rowcount)
+
+    implicit none
+
+    integer, intent(in)                         :: unit, rowcount
+
+    type nodeListItem
+      integer                                   :: nid                                  ! Node-ID
+      type(nodeListItem), pointer               :: next => null()
+    end type nodeListItem
+
+    type(nodeListItem), pointer                 :: actItem,tmpItem
+
+    type nodeListItemArray
+        type(nodeListItem), pointer             :: p
+    end type nodeListItemArray
+
+    type(nodeListItemArray), allocatable        :: quad4ConNodeList(:)
+
+    integer                                     :: nodeID, quad4ID, conNum
+    integer                                     :: ii,jj,anz,numContactedElems
+
+    allocate(quad4ConNodeList(1:size(fesim%elemente%quad4s,1)))
+
+    do ii = 1,size(fesim%elemente%quad4s,1)
+      quad4ConNodeList(ii)%p => null()
+    end do
+    actItem => null()
+
+    numContactedElems = 0
+
+    do ii=1,rowcount
+      read (unit,'(2I10)',iostat=read_error) quad4ID, nodeID
+      if (read_error /= 0) then
+            write(*,*) 'Error reading file ', fname
+            write(*,*) 'There was an error processing line', ii
+            err_code=1
+            goto 9999
+      end if
+      allocate(actItem)
+      actItem%nid = nodeID
+      if (associated(quad4ConNodeList(quad4ID)%p)) then
+        actItem%next => quad4ConNodeList(quad4ID)%p
+      else
+        numContactedElems = numContactedElems + 1
+      end if
+
+      quad4ConNodeList(quad4ID)%p => actItem
+
+      actItem => null()
+    end do
+
+    allocate(fesim%randbedingungen%contact_node_quad4(1:numContactedElems))
+    conNum = 0
+
+    do ii = 1,size(fesim%elemente%quad4s,1)
+      if (associated(quad4ConNodeList(ii)%p) .eq. .FALSE.) cycle
+      anz = 1
+      actItem => quad4ConNodeList(ii)%p
+      do while (associated(actItem%next))
+        anz = anz + 1
+        actItem => actItem%next
+      end do
+      conNum = conNum + 1
+      fesim%randbedingungen%contact_node_quad4(conNum)%quad4ID = ii
+      allocate(fesim%randbedingungen%contact_node_quad4(conNum)%nodeIDs(anz))
+      actItem => quad4ConNodeList(ii)%p
+      jj = 0
+      do while (associated(actItem))
+        jj = jj + 1
+        fesim%randbedingungen%contact_node_quad4(conNum)%nodeIDs(jj) = actItem%nid
+        tmpItem => actItem
+        actItem => actItem%next
+        deallocate(tmpItem)
+      end do
+    end do
+
+    deallocate(quad4ConNodeList)
+
+  !
+  ! =================================================================================================
+  !
+  ! Error handling
+  !
+
+  9999 continue
+
+  if (err_code /= 0) then
+
+     write(*,*)                      'An error occured in subroutine'
+     write(*,*)                      'read_contact_quad4_node'
+     write(*,'(A,I2)',advance='YES') ' Errorcode: ', err_code
+     write(*,*)                      'exit program '
+     stop
+
+  end if
+
+  end subroutine read_contact_quad4_node
+
   subroutine read_contact_lsolid20_node(unit, rowcount)
 
     implicit none
@@ -2610,6 +2982,105 @@ contains
   end if
 
   end subroutine read_contact_lsolid20_node
+
+  subroutine read_contact_lsolid8_node(unit, rowcount)
+
+    implicit none
+
+    integer, intent(in)                         :: unit, rowcount
+
+    type nodeListItem
+      integer                                   :: nid                                  ! Node-ID
+      type(nodeListItem), pointer               :: next => null()
+    end type nodeListItem
+
+    type(nodeListItem), pointer                 :: actItem,tmpItem
+
+    type nodeListItemArray
+        type(nodeListItem), pointer             :: p
+    end type nodeListItemArray
+
+    type(nodeListItemArray), allocatable        :: lsolid8ConNodeList(:)
+
+    integer                                     :: nodeID, lsolid8ID, conNum
+    integer                                     :: ii,jj,anz,numContactedElems
+
+    allocate(lsolid8ConNodeList(1:size(fesim%elemente%lsolid8s,1)))
+
+    do ii = 1,size(fesim%elemente%lsolid8s,1)
+      lsolid8ConNodeList(ii)%p => null()
+    end do
+    actItem => null()
+
+    numContactedElems = 0
+
+    do ii=1,rowcount
+      read (unit,'(2I10)',iostat=read_error) lsolid8ID, nodeID
+      if (read_error /= 0) then
+            write(*,*) 'Error reading file ', fname
+            write(*,*) 'There was an error processing line', ii
+            err_code=1
+            goto 9999
+      end if
+      allocate(actItem)
+      actItem%nid = nodeID
+      if (associated(lsolid8ConNodeList(lsolid8ID)%p)) then
+        actItem%next => lsolid8ConNodeList(lsolid8ID)%p
+      else
+        numContactedElems = numContactedElems + 1
+      end if
+
+      lsolid8ConNodeList(lsolid8ID)%p => actItem
+
+      actItem => null()
+    end do
+
+    allocate(fesim%randbedingungen%contact_node_lsolid8(1:numContactedElems))
+    conNum = 0
+
+    do ii = 1,size(fesim%elemente%lsolid8s,1)
+      if (associated(lsolid8ConNodeList(ii)%p) .eq. .FALSE.) cycle
+      anz = 1
+      actItem => lsolid8ConNodeList(ii)%p
+      do while (associated(actItem%next))
+        anz = anz + 1
+        actItem => actItem%next
+      end do
+      conNum = conNum + 1
+      fesim%randbedingungen%contact_node_lsolid8(conNum)%lsolid8ID = ii
+      allocate(fesim%randbedingungen%contact_node_lsolid8(conNum)%nodeIDs(anz))
+      actItem => lsolid8ConNodeList(ii)%p
+      jj = 0
+      do while (associated(actItem))
+        jj = jj + 1
+        fesim%randbedingungen%contact_node_lsolid8(conNum)%nodeIDs(jj) = actItem%nid
+        tmpItem => actItem
+        actItem => actItem%next
+        deallocate(tmpItem)
+      end do
+    end do
+
+    deallocate(lsolid8ConNodeList)
+
+  !
+  ! =================================================================================================
+  !
+  ! Error handling
+  !
+
+  9999 continue
+
+  if (err_code /= 0) then
+
+     write(*,*)                      'An error occured in subroutine'
+     write(*,*)                      'read_contact_lsolid8_node'
+     write(*,'(A,I2)',advance='YES') ' Errorcode: ', err_code
+     write(*,*)                      'exit program '
+     stop
+
+  end if
+
+  end subroutine read_contact_lsolid8_node
 
 end subroutine input_tf
 
