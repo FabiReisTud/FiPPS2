@@ -295,6 +295,8 @@ end interface
         end if
         ii = 1
         allocate(fesim%thermal%temperature(fesim%num_nodes),fesim%thermal%temperature_old(fesim%num_nodes))
+        fesim%thermal%temperature = fesim%thermal%tref
+        fesim%thermal%temperature_old = fesim%thermal%tref
         ! Starting
         ! Get index sets for free and constrained dofs on ALL RANKS on the first iteration
         if (rank .eq. 0) write(*,*) '====STARTING THERMAL SIMULATION===='
@@ -320,17 +322,17 @@ end interface
             call sol3_output(fesim,Tf,Tc,is_free,is_bc)
             if (rank==0) call cpu_time(t1)
             if (rank .eq. 0) write(*,*) 'Finished thermal output in      ',t1-t0,' seconds'
-
-
+            ! Cleanup
+            call VecDestroy(Tf,ierr); CHKERRA(ierr)
+            call VecDestroy(Tc,ierr); CHKERRA(ierr)
+            call VecDestroy(Qf,ierr); CHKERRA(ierr)
+            call VecDestroy(Qc,ierr); CHKERRA(ierr)
+            call VecDestroy(Q,ierr); CHKERRA(ierr)
+            ! Update counter
             ii = ii + 1
             if (rank .eq. 0) write(*,*) '====FINISHED THERMAL ITERATION NR ',fesim%thermal%iteration,'===='
         end do
         ! Destroy thermal matrices, Vectors and IndexSets
-        call VecDestroy(Tf,ierr); CHKERRA(ierr)
-        call VecDestroy(Tc,ierr); CHKERRA(ierr)
-        call VecDestroy(Qf,ierr); CHKERRA(ierr)
-        call VecDestroy(Qc,ierr); CHKERRA(ierr)
-        call VecDestroy(Q,ierr); CHKERRA(ierr)
         call MatDestroy(Cff,ierr); CHKERRA(ierr)
         call MatDestroy(Cfc,ierr); CHKERRA(ierr)
         call MatDestroy(Ccf,ierr); CHKERRA(ierr)
@@ -342,8 +344,9 @@ end interface
 
         if (fesim%thermal%successful .EQ. .FALSE.) then
             if (rank .eq. 0) write(*,*) '====THERMAL SIMULATION DID NOT CONVERGE===='
+            if (rank .eq. 0) write(*,*) 'Stopping the simulation'
+            stop
         end if
-        fesim%is_temperature = .TRUE. ! set nodal temperature load pointer to true to enable the tempload-transition from sol3 to sol1
     end if
 
 

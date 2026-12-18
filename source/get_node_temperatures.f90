@@ -100,6 +100,7 @@ integer                                :: err_code=0
 if (fesim%thermal%enabled .AND. fesim%thermal%coupled_to_structure) then
     write(*,*) 'Translating thermal solution as nodal temperature loads to structural.'
     nodal_temperatures = fesim%thermal%temperature - T_ref
+    temp_flag = .TRUE. ! Since the temperature is calculated at all nodes (including midside nodes), the averaging in the following code needs to be disabled
 end if
  ! Loop over each temperature load to get all node temperatures assigned to this load case;
  ! Set temperature at node to (given temperature - reference temperature);

@@ -152,4 +152,10 @@ if (writee .and. rank==0) then
     call vtkoutpointscalar(fesim%thermal%temperature_old, fesim%num_nodes, 'temperature_old')
 end if
 
+! Cleanup
+call VecDestroy(T,ierr); CHKERRQ(ierr)
+call VecDestroy(T_all,ierr); CHKERRQ(ierr)
+call ISDestroy(is_stride_free,ierr); CHKERRQ(ierr)
+call ISDestroy(is_stride_bc,ierr); CHKERRQ(ierr)
+
 end subroutine

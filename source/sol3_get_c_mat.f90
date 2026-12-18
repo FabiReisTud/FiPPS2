@@ -194,7 +194,7 @@ logical,allocatable                 :: s_id_seen(:) ! keeps track of whether an 
 double precision                    :: mat_info(MAT_INFO_SIZE)
 double precision                    :: t0,t1
 
-logical                             :: t_found, k_found
+logical                             :: t_found, k_found, prop_found
 double precision,allocatable        :: xi_ip(:),eta_ip(:),zeta_ip(:),w_xi(:),w_eta(:),w_zeta(:),Ni(:,:)
 integer                             :: N
 
@@ -252,16 +252,41 @@ if (fesim%is_lsolid20) then
     if (mpi_lsolid20_proc_dist(jj) .NE. rank) cycle
     lsolid20Num = fesim%elemente%lsolid20s(jj)%eid
     pid = fesim%elemente%lsolid20s(jj)%pid ! PropertyID des Elements
+    ! Check that a solid property with this PID exists
+    prop_found = .false.
+    if (allocated(fesim%eigenschaften%plsolids)) then
+      do ii=1,size(fesim%eigenschaften%plsolids)
+        if (fesim%eigenschaften%plsolids(ii)%pid == pid) then
+          prop_found = .true.
+          exit
+        end if
+      end do
+    end if
+    if (.not. prop_found) then
+       write(*,*) 'for lsolid20 number:               ', lsolid20Num
+       write(*,*) 'could not find solid property with PID:', pid
+       err_code = 2
+       goto 9999
+    end if
     tmidid = 0
+    prop_found= .false.
     do ii=1,size(fesim%thermal%propthermals)
       if (fesim%thermal%propthermals(ii)%propid==pid) then
         tmidid = fesim%thermal%propthermals(ii)%tmidid
+        prop_found = .true.
         exit
       end if
     end do
-    if (tmidid .EQ. 0) then
+    if (.not. prop_found) then
        write(*,*) 'for lsolid20 number:               ', lsolid20Num
-       write(*,*) 'could not find property number:    ',pid
+       write(*,*) 'could not find thermal property number:    ',pid
+       err_code = 2
+       goto 9999
+    end if
+    if (tmidid == 0) then
+       write(*,*) 'for lsolid20 number:               ',lsolid20Num
+       write(*,*) 'with thermal property number:      ',pid
+       write(*,*) 'no tmid defined, tmidid:           ',tmidid
        err_code = 2
        goto 9999
     end if
@@ -275,9 +300,9 @@ if (fesim%is_lsolid20) then
       end if
     end do
     if (.not. k_found) then
-      write(*,*) 'for lsolid20 number:                  ', lsolid20Num
+      write(*,*) 'for lsolid20 number:                  ',lsolid20Num
       write(*,*) 'property number:                      ',pid
-      write(*,*) 'could not find any thermal mat w nr.: ',tmidid
+      write(*,*) 'could not find tmid with tmidid:      ',tmidid
       err_code = 2
       goto 9999
     end if
@@ -311,19 +336,45 @@ if (fesim%is_lsolid8) then
     if (mpi_lsolid8_proc_dist(jj) .NE. rank) cycle
     lsolid8Num = fesim%elemente%lsolid8s(jj)%eid
     pid = fesim%elemente%lsolid8s(jj)%pid
-    tmidid = 0
-    do ii=1,size(fesim%thermal%propthermals)
-      if (fesim%thermal%propthermals(ii)%propid==pid) then
-        tmidid = fesim%thermal%propthermals(ii)%tmidid
-        exit
-      end if
-    end do
-    if (tmidid .EQ. 0) then
-       write(*,*) 'for lsolid8 number:                 ', lsolid8Num
-       write(*,*) 'could not find property number:    ',pid
+    ! Check that a solid property with this PID exists
+    prop_found = .false.
+    if (allocated(fesim%eigenschaften%plsolids)) then
+      do ii=1,size(fesim%eigenschaften%plsolids)
+        if (fesim%eigenschaften%plsolids(ii)%pid == pid) then
+          prop_found = .true.
+          exit
+        end if
+      end do
+    end if
+    if (.not. prop_found) then
+       write(*,*) 'for lsolid8 number:                    ', lsolid8Num
+       write(*,*) 'could not find solid property with PID:', pid
        err_code = 2
        goto 9999
     end if
+    tmidid = 0
+    prop_found= .false.
+    do ii=1,size(fesim%thermal%propthermals)
+      if (fesim%thermal%propthermals(ii)%propid==pid) then
+        tmidid = fesim%thermal%propthermals(ii)%tmidid
+        prop_found = .true.
+        exit
+      end if
+    end do
+    if (.not. prop_found) then
+       write(*,*) 'for lsolid8 number:                      ', lsolid8Num
+       write(*,*) 'could not find thermal property number:  ',pid
+       err_code = 2
+       goto 9999
+    end if
+    if (tmidid == 0) then
+       write(*,*) 'for lsolid8 number:                ',lsolid8Num
+       write(*,*) 'with thermal property number:      ',pid
+       write(*,*) 'no tmid defined, tmidid:           ',tmidid
+       err_code = 2
+       goto 9999
+    end if
+
     k_found = .false.
     do ii=1,size(fesim%thermal%materials_td)
       if (fesim%thermal%materials_td(ii)%mid==tmidid) then
@@ -333,12 +384,13 @@ if (fesim%is_lsolid8) then
       end if
     end do
     if (.not. k_found) then
-      write(*,*) 'for lsolid8 number:                    ', lsolid8Num
+       write(*,*) 'for lsolid8 number:                  ', lsolid8Num
       write(*,*) 'property number:                      ',pid
-      write(*,*) 'could not find any thermal mat w nr.: ',tmidid
+      write(*,*) 'could not find tmid with tmidid:      ',tmidid
       err_code = 2
       goto 9999
     end if
+
     do ii=1,8
         node_ids(ii) = fesim%elemente%lsolid8s(jj)%nids(ii)
         node_coords(ii,:) = fesim%knoten%nodes(node_ids(ii))%coords
@@ -365,16 +417,57 @@ if (fesim%is_quad4) then
     if (mpi_quad4_proc_dist(jj) .NE. rank) cycle
     quad4Num = fesim%elemente%quad4s(jj)%eid
     pid = fesim%elemente%quad4s(jj)%pid
+
+    ! Determine the thickness and check that the shell property is supported
+    t = 0.d0
+    prop_found = .false.
+    if (allocated(fesim%eigenschaften%pshells)) then
+      do ii=1,size(fesim%eigenschaften%pshells)
+        if (fesim%eigenschaften%pshells(ii)%pid==pid) then
+          t = fesim%eigenschaften%pshells(ii)%mt
+          prop_found = .true.
+          exit
+        end if
+      end do
+    end if
+    if (.not. prop_found .and. allocated(fesim%eigenschaften%pcomps)) then
+      do ii=1,size(fesim%eigenschaften%pcomps)
+        if (fesim%eigenschaften%pcomps(ii)%pid==pid) then
+          write(*,*) 'for quad4 number:                  ', quad4Num
+          write(*,*) 'with property number:              ',pid
+          write(*,*) 'thermal calculation for pcomp properties is not implemented yet'
+          err_code = 2
+          goto 9999
+        end if
+      end do
+    end if
+    if (.not. prop_found) then
+       write(*,*) 'for quad4 number:                  ', quad4Num
+       write(*,*) 'with property number:              ',pid
+       write(*,*) 'could not find shell property with PID'
+       err_code = 2
+       goto 9999
+    end if
+
     tmidid = 0
+    prop_found = .false.
     do ii=1,size(fesim%thermal%propthermals)
       if (fesim%thermal%propthermals(ii)%propid==pid) then
         tmidid = fesim%thermal%propthermals(ii)%tmidid
+        prop_found = .true.
         exit
       end if
     end do
-    if (tmidid .EQ. 0) then
-       write(*,*) 'for quad4 number:                 ', quad4Num
-       write(*,*) 'could not find property number:    ',pid
+    if (.not. prop_found) then
+       write(*,*) 'for quad4 number:                        ',quad4Num
+       write(*,*) 'could not find thermal property number:  ',pid
+       err_code = 2
+       goto 9999
+    end if
+    if (tmidid == 0) then
+       write(*,*) 'for quad4 number:              ',quad4Num
+       write(*,*) 'with thermal property number:  ',pid
+       write(*,*) 'no tmid defined, tmidid:       ',tmidid
        err_code = 2
        goto 9999
     end if
@@ -388,40 +481,11 @@ if (fesim%is_quad4) then
       end if
     end do
     if (.not. k_found) then
-      write(*,*) 'for quad4 number:                    ', quad4Num
+      write(*,*) 'for quad4 number:                     ', quad4Num
       write(*,*) 'property number:                      ',pid
       write(*,*) 'could not find any thermal mat w nr.: ',tmidid
       err_code = 2
       goto 9999
-    end if
-
-    ! Determine the thickness
-    t = 0.d0
-    t_found = .false.
-    if (allocated(fesim%eigenschaften%pshells)) then
-      do ii=1,size(fesim%eigenschaften%pshells)
-        if (fesim%eigenschaften%pshells(ii)%pid==pid) then
-          t = fesim%eigenschaften%pshells(ii)%mt
-          t_found = .true.
-          exit
-        end if
-      end do
-    end if
-    if (.not. t_found .and. allocated(fesim%eigenschaften%pcomps)) then
-      do ii=1,size(fesim%eigenschaften%pcomps)
-        if (fesim%eigenschaften%pcomps(ii)%pid==pid) then
-          t = fesim%eigenschaften%pcomps(ii)%tth
-          t_found = .true.
-          exit
-        end if
-      end do
-    end if
-    if (.not. t_found) then
-       write(*,*) 'for quad4 number:                  ', quad4Num
-       write(*,*) 'with property number:              ',pid
-       write(*,*) 'the the shell thickness could not be found'
-       err_code = 2
-       goto 9999
     end if
 
     do ii=1,4
@@ -453,16 +517,57 @@ if (fesim%is_quad8) then
     if (mpi_quad8_proc_dist(jj) .NE. rank) cycle
     quad8Num = fesim%elemente%quad8s(jj)%eid
     pid = fesim%elemente%quad8s(jj)%pid ! PropertyID des Elements
+
+    ! Determine the thickness and check that the shell property is supported
+    t = 0.d0
+    prop_found = .false.
+    if (allocated(fesim%eigenschaften%pshells)) then
+      do ii=1,size(fesim%eigenschaften%pshells)
+        if (fesim%eigenschaften%pshells(ii)%pid==pid) then
+          t = fesim%eigenschaften%pshells(ii)%mt
+          prop_found = .true.
+          exit
+        end if
+      end do
+    end if
+    if (.not. prop_found .and. allocated(fesim%eigenschaften%pcomps)) then
+      do ii=1,size(fesim%eigenschaften%pcomps)
+        if (fesim%eigenschaften%pcomps(ii)%pid==pid) then
+          write(*,*) 'for quad8 number:                  ', quad8Num
+          write(*,*) 'with property number:              ',pid
+          write(*,*) 'thermal calculation for pcomp properties is not implemented yet'
+          err_code = 2
+          goto 9999
+        end if
+      end do
+    end if
+    if (.not. prop_found) then
+       write(*,*) 'for quad4 number:                  ', quad8Num
+       write(*,*) 'with property number:              ',pid
+       write(*,*) 'could not find shell property with PID'
+       err_code = 2
+       goto 9999
+    end if
+
     tmidid = 0
+    prop_found = .false.
     do ii=1,size(fesim%thermal%propthermals)
       if (fesim%thermal%propthermals(ii)%propid==pid) then
         tmidid = fesim%thermal%propthermals(ii)%tmidid
+        prop_found = .true.
         exit
       end if
     end do
-    if (tmidid .EQ. 0) then
-       write(*,*) 'for quad8 number:                  ', quad8Num
-       write(*,*) 'could not find property number:    ',pid
+    if (.not. prop_found) then
+       write(*,*) 'for quad8 number:                        ',quad8Num
+       write(*,*) 'could not find thermal property number:  ',pid
+       err_code = 2
+       goto 9999
+    end if
+    if (tmidid == 0) then
+       write(*,*) 'for quad8 number:              ',quad8Num
+       write(*,*) 'with thermal property number:  ',pid
+       write(*,*) 'no tmid defined, tmidid:       ',tmidid
        err_code = 2
        goto 9999
     end if
@@ -476,51 +581,12 @@ if (fesim%is_quad8) then
       end if
     end do
     if (.not. k_found) then
-      write(*,*) 'for quad8 number:                     ', quad8Num
+      write(*,*) 'for quad8 number:                     ',quad8Num
       write(*,*) 'property number:                      ',pid
       write(*,*) 'could not find any thermal mat w nr.: ',tmidid
       err_code = 2
       goto 9999
     end if
-
-    ! Determine the thickness
-    t = 0.d0
-    t_found = .false.
-    ! Check first, if index of property == pid, this would be the case if only pshells were defined
-    if (fesim%eigenschaften%pshells(pid)%pid == pid) then
-      t = fesim%eigenschaften%pshells(pid)%mt
-      t_found = .true.
-    end if
-    ! If pshells(pid)%pid /= pid, check all pshells
-    if (.not. t_found) then
-      do ii=1,size(fesim%eigenschaften%pshells)
-        if (fesim%eigenschaften%pshells(ii)%pid==pid) then
-          t = fesim%eigenschaften%pshells(ii)%mt
-          t_found = .true.
-          exit
-        end if
-      end do
-    end if
-    ! Next, check all pcomps
-    if (.not. t_found) then
-      do ii=1,size(fesim%eigenschaften%pcomps)
-        if (fesim%eigenschaften%pcomps(ii)%pid==pid) then
-          t = fesim%eigenschaften%pcomps(ii)%tth
-          write(*,*) 'fesim%eigenschaften%pcomps(ii)%pid==pid'
-          t_found = .true.
-          exit
-        end if
-      end do
-    end if
-    ! error handling
-    if (.not. t_found) then
-       write(*,*) 'for quad8 number:                  ', quad8Num
-       write(*,*) 'with property number:              ',pid
-       write(*,*) 'the the shell thickness could not be found'
-       err_code = 2
-       goto 9999
-    end if
-
 
     ! Get node_ids and node_coords
     do ii=1,8
@@ -555,6 +621,22 @@ if (fesim%is_beam2) then
     if (mpi_beam2_proc_dist(jj) .NE. rank) cycle
     beam2Num = fesim%elemente%beam2s(jj)%eid
     pid = fesim%elemente%beam2s(jj)%pid ! PropertyID des Elements
+    ! Check that a beam property with this PID exists
+    prop_found = .false.
+    if (allocated(fesim%eigenschaften%pbeams)) then
+      do ii=1,size(fesim%eigenschaften%pbeams)
+        if (fesim%eigenschaften%pbeams(ii)%pid == pid) then
+          prop_found = .true.
+          exit
+        end if
+      end do
+    end if
+    if (.not. prop_found) then
+       write(*,*) 'for beam2 number:                  ', beam2Num
+       write(*,*) 'could not find beam property with PID:', pid
+       err_code = 2
+       goto 9999
+    end if
     tmidid = 0
     do ii=1,size(fesim%thermal%propthermals)
       if (fesim%thermal%propthermals(ii)%propid==pid) then
@@ -563,8 +645,8 @@ if (fesim%is_beam2) then
       end if
     end do
     if (tmidid .EQ. 0) then
-       write(*,*) 'for quad8 number:                  ', quad8Num
-       write(*,*) 'could not find property number:    ',pid
+       write(*,*) 'for beam2 number:                        ',beam2Num
+       write(*,*) 'could not find thermal property number:  ',pid
        err_code = 2
        goto 9999
     end if
@@ -578,9 +660,9 @@ if (fesim%is_beam2) then
       end if
     end do
     if (.not. k_found) then
-      write(*,*) 'for beam2 number:                     ', beam2Num
-      write(*,*) 'property number:                      ',pid
-      write(*,*) 'could not find any thermal mat w nr.: ',tmidid
+      write(*,*) 'for beam2 number:                 ', beam2Num
+      write(*,*) 'property number:                  ',pid
+      write(*,*) 'could not find tmid with tmidid:  ',tmidid
       err_code = 2
       goto 9999
     end if

@@ -2217,7 +2217,7 @@ if (fesim%is_thermal_mat_td) then
             if (mm/=fesim%thermal%materials_td(ii)%k%n) then
                 write(*,*) 'Error reading file ', fname
                 write(*,*) 'There was an error reading the mat_td keyword', ii
-                write(*,*) mm,' values in conductivity line does not match ', nn, 'values in temperature line'
+                write(*,*) mm,' values in conductivity line does not match ', fesim%thermal%materials_td(ii)%k%n, 'values in temperature line'
                 err_code=1
                 goto 9999
             end if
@@ -2276,7 +2276,7 @@ if (fesim%is_thermal_mat_td) then
             end do
 
             ! duplicate TMID_TD within temperature-dependent materials
-            do jj=ii+1,rowcount
+            do jj=ii+1,nn
                 if (fesim%thermal%materials_td(ii)%mid == fesim%thermal%materials_td(jj)%mid) then
                     write(*,*) 'Error reading file ', fname
                     write(*,*) 'Duplicate TMID_TD defined: ', fesim%thermal%materials_td(ii)%mid

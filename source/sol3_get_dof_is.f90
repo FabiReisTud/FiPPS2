@@ -50,7 +50,7 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
 ! Output
   IS, intent(out)                 :: is_free, is_bc
 ! Internal PETSC
-  PetscInt                        :: nnodes_global,nfree_local,nbc_local,mpisize,nid
+  PetscInt                        :: nnodes_global,nfree_local,nbc_local,mpisize,nid,nbc_global
   PetscInt, allocatable           :: freeList_local(:),bcList_local(:)
   PetscInt, allocatable           :: bcMap(:,:) ! Index==NID | Rank | 0/1 (free/bc)
   PetscErrorCode                  :: ierr
@@ -84,6 +84,7 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
     nbc_local = count((bcMap(:,1)==rank) .and. (bcMap(:,2)==1))
   allocate(freeList_local(nfree_local))
   allocate(bcList_local(nbc_local))
+
   ! Iter through bcMap and indices write to local lists
   jj_free= 1
   jj_bc  = 1
@@ -102,7 +103,15 @@ subroutine sol3_get_dof_is(fesim,is_free,is_bc)
   call ISCreateGeneral(PETSC_COMM_WORLD, nfree_local, freeList_local, PETSC_COPY_VALUES, is_free, ierr); CHKERRQ(ierr)
   call ISCreateGeneral(PETSC_COMM_WORLD, nbc_local, bcList_local, PETSC_COPY_VALUES, is_bc, ierr); CHKERRQ(ierr)
 
-! Deallocate on all proc
+  ! Check, that at least 1 temperature boundary conditions is defined
+  call ISGetSize(is_bc,nbc_global,ierr); CHKERRQ(ierr)
+  if (nbc_global < 1) then
+    write(*,*) 'No temperature boundary condition has been defined for thermal simulation.'
+    err_code = 1
+    goto 9999
+  end if
+
+  ! Deallocate on all proc
   deallocate(freeList_local)
   deallocate(bcList_local)
   deallocate(bcMap)

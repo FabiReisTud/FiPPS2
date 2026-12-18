@@ -3,9 +3,9 @@
 !  static analyses as well as linearized stability analyses. It is inherently
 !  coupled to the open-source panel method APAME for providing fluid-structure-
 !  interaction capabilites.
-!    
+!
 !  Copyright (C) 2024 TUD Dresden University of Technology
-! 
+!
 !  This file is part of FiPPS².
 !
 !  FiPPS² is free software: you can redistribute it and/or modify
@@ -71,7 +71,7 @@ subroutine init_values(fesim)
   integer :: lam8id, nrlay, jj
   integer :: lam20id
   logical :: flag
-  
+
   integer       :: err_code=0
 !
 ! =================================================================================================
@@ -96,7 +96,7 @@ subroutine init_values(fesim)
   if (allocated(fesim%elemente%lsolid20s) .eq. .true.) fesim%num_elements = fesim%num_elements + size(fesim%elemente%lsolid20s,1)
   if (allocated(fesim%elemente%lsolid8s) .eq. .true.) fesim%num_elements = fesim%num_elements + size(fesim%elemente%lsolid8s,1)
   if (allocated(fesim%elemente%quad4s) .eq. .true.) fesim%num_elements = fesim%num_elements + size(fesim%elemente%quad4s,1)
-  
+
   !
   ! Determine the number of subcases
   !
@@ -114,7 +114,7 @@ subroutine init_values(fesim)
       err_code=1
       goto 9999
   end if
-  
+
   fesim%lasten%subcases(1)%upmats = .true.
   do ii = 2, fesim%num_subcases
     fesim%lasten%subcases(ii)%upmats = .true.
@@ -124,11 +124,11 @@ subroutine init_values(fesim)
         fesim%lasten%subcases(ii)%upmats = .false.
     end if
   end do
-  
-  ! 
+
+  !
   ! Wenn die Reaktionskräfte bestimmt werden sollen, wird nach jedem Subcase die
-  ! vollständige Steifikeitsmatrix (ohne Verschiebungsrandbedingungen) aufgebaut. 
-  ! Damit muss bei jedem neuen Subcase die Matrix mit Randbedingungen neu 
+  ! vollständige Steifikeitsmatrix (ohne Verschiebungsrandbedingungen) aufgebaut.
+  ! Damit muss bei jedem neuen Subcase die Matrix mit Randbedingungen neu
   ! berechnet werden.
   !
   if (fesim%calculateReactForce .eq. .true.) then
@@ -136,7 +136,7 @@ subroutine init_values(fesim)
       fesim%lasten%subcases(ii)%upmats = .true.
     end do
   end if
-  
+
   !
   ! Determine the number of loadcases
   !
@@ -156,7 +156,7 @@ subroutine init_values(fesim)
         end if
     end do
   end if
-  
+
   !
   ! Determine highest loadID
   !
@@ -199,7 +199,7 @@ subroutine init_values(fesim)
   if (fesim%is_quad4temp .eq. .true.) then
     fesim%internals%highestLID = max(fesim%internals%highestLID, maxval(fesim%lasten%quad4temps(1:size(fesim%lasten%quad4temps,1))%lid))
   end if
-  
+
   !
   ! Determine the number of coupling sets
   !
@@ -209,14 +209,14 @@ subroutine init_values(fesim)
     do ii = 2, size(fesim%randbedingungen%couplings,1)
       if (fesim%randbedingungen%couplings(ii)%cpsid .ne. oldCPSet) then
         fesim%num_cps = fesim%num_cps + 1
-      end if  
+      end if
     end do
   end if
-  
+
   !
   ! Calculate number of layers in pcomp from lam8 and overwrite value in pcomp
   !
-  
+
   if (fesim%is_lam8 == .true. .AND. fesim%is_pcomp == .true.) then
     do ii=1,size(fesim%eigenschaften%pcomps)
       ! get lam8-number
@@ -232,7 +232,7 @@ subroutine init_values(fesim)
       fesim%eigenschaften%pcomps(ii)%lay = nrlay
     end do
   end if
-  
+
   !
   ! Calculate number of layers in fesim%eigenschaften%plsolids from lam20 and overwrite value in fesim%eigenschaften%plsolids
   !
@@ -250,26 +250,26 @@ subroutine init_values(fesim)
       end do
       ! overwrite value in plsolid card
       fesim%eigenschaften%plsolids(ii)%lay = nrlay
-    end do     
+    end do
   end if
-  
+
   ! Calculate Properties for Quad8-element (ABD-matrix, surface)
-  
+
   ! Init Properties
   if (fesim%is_quad8 == .true.) then
-  
+
     call quad8_prepareProperties(fesim)
-    
+
   end if
-  
+
   if (fesim%is_beam2 == .true.) then
-  
+
     call beam2_prepareProperties(fesim)
-  
+
   end if
-  
+
   if (fesim%is_lsolid20 == .true.) then
-    
+
     call lsolid20_prepareProperties(fesim,1)
 
   end if
@@ -281,11 +281,11 @@ subroutine init_values(fesim)
   if (fesim%is_quad4 == .true.) then
     call quad4_prepareProperties(fesim)
   end if
-  
+
   if (fesim%is_failure == .true.) then
-  
+
     call failure_prepare(fesim)
-  
+
   end if
 
   if ((fesim%is_aeroload2d == .true.) .or. (fesim%is_aeroload3d == .true.)) then
@@ -298,17 +298,17 @@ subroutine init_values(fesim)
 ! =================================================================================================
 !
 ! Error handling
-!  
+!
 9999 continue
 
   if (err_code /= 0) then
-   
+
     write(*,*)                      'An error occured in subroutine'
-    write(*,*)                      'get_Utot'
+    write(*,*)                      'init_values'
     write(*,'(A,I2)',advance='YES') ' Errorcode: ', err_code
     write(*,*)                      'exit program '
     stop
-   
+
   end if
-  
+
 end subroutine init_values

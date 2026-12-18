@@ -130,10 +130,18 @@ end interface
   call cpu_time(t1)
   if (rank .eq. 0) write(*,*) 'Finished assembly of q-vector in',t1-t0,' seconds'
   ! Get C-submatrices
-  call MatCreateSubMatrix(C, is_free, is_free, MAT_INITIAL_MATRIX, Cff, ierr); CHKERRQ(ierr)
-  call MatCreateSubMatrix(C, is_free, is_bc,   MAT_INITIAL_MATRIX, Cfc, ierr); CHKERRQ(ierr)
-  call MatCreateSubMatrix(C, is_bc,   is_free, MAT_INITIAL_MATRIX, Ccf, ierr); CHKERRQ(ierr)
-  call MatCreateSubMatrix(C, is_bc,   is_bc,   MAT_INITIAL_MATRIX, Ccc, ierr); CHKERRQ(ierr)
+  if (fesim%thermal%iteration > 1) then
+    call MatCreateSubMatrix(C, is_free, is_free, MAT_REUSE_MATRIX, Cff, ierr); CHKERRQ(ierr)
+    call MatCreateSubMatrix(C, is_free, is_bc,   MAT_REUSE_MATRIX, Cfc, ierr); CHKERRQ(ierr)
+    call MatCreateSubMatrix(C, is_bc,   is_free, MAT_REUSE_MATRIX, Ccf, ierr); CHKERRQ(ierr)
+    call MatCreateSubMatrix(C, is_bc,   is_bc,   MAT_REUSE_MATRIX, Ccc, ierr); CHKERRQ(ierr)
+  else
+    call MatCreateSubMatrix(C, is_free, is_free, MAT_INITIAL_MATRIX, Cff, ierr); CHKERRQ(ierr)
+    call MatCreateSubMatrix(C, is_free, is_bc,   MAT_INITIAL_MATRIX, Cfc, ierr); CHKERRQ(ierr)
+    call MatCreateSubMatrix(C, is_bc,   is_free, MAT_INITIAL_MATRIX, Ccf, ierr); CHKERRQ(ierr)
+    call MatCreateSubMatrix(C, is_bc,   is_bc,   MAT_INITIAL_MATRIX, Ccc, ierr); CHKERRQ(ierr)
+  end if
+
   ! Get T, Tc-Vectors
   if (rank .eq. 0) write(*,*) 'Starting assembly of T-vector'
   call cpu_time(t0)
